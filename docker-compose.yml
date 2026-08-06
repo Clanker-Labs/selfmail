@@ -24,6 +24,17 @@ services:
       - "127.0.0.1:${SELFMAIL_PORT:-8110}:8110"
     volumes:
       - selfmail-data:/data
+    # Declared here rather than attached afterwards: a post-hoc
+    # `docker network connect` does NOT survive a rebuild, so the app silently
+    # loses its mail relay the next time it is rebuilt.
+    networks:
+      default:
+      ecosystem:
+        aliases: [selfmail]
 
 volumes:
   selfmail-data:
+
+networks:
+  ecosystem:
+    external: true
