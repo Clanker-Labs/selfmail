@@ -1,0 +1,29 @@
+# selfmail — a mail relay for a private network.
+# Loopback-bound by default: this sends mail on behalf of anything that can
+# reach it, so it should not be exposed beyond a network you control.
+services:
+  selfmail:
+    build: .
+    image: selfmail:latest
+    container_name: selfmail
+    restart: unless-stopped
+    environment:
+      SELFMAIL_PORT: 8110
+      SELFMAIL_DATABASE_URL: sqlite:///data/selfmail.db?mode=rwc
+      # Upstream relay. Without SMTP_HOST the service still runs and the
+      # dashboard explains that sending is unavailable.
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_FROM: ${SMTP_FROM:-selfmail <noreply@localhost>}
+      SMTP_INSECURE: ${SMTP_INSECURE:-false}
+      SELFMAIL_BOOTSTRAP_API_KEY: ${SELFMAIL_BOOTSTRAP_API_KEY:-}
+      RUST_LOG: ${RUST_LOG:-selfmail=info}
+    ports:
+      - "127.0.0.1:${SELFMAIL_PORT:-8110}:8110"
+    volumes:
+      - selfmail-data:/data
+
+volumes:
+  selfmail-data:
