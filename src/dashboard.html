@@ -9,6 +9,13 @@
 :root{--bg:#0b1020;--panel:rgba(255,255,255,.045);--stroke:rgba(255,255,255,.12);
   --text:#f4f6ff;--muted:rgba(244,246,255,.6);--ok:#34d399;--bad:#fb7185;--accent:#7a5cff}
 *{box-sizing:border-box}
+/* Scrollbars — the stock trough reads as a seam on a dark page. Standard
+   property first (Firefox), WebKit block for engines that still lack it. */
+*{scrollbar-width:thin;scrollbar-color:var(--border) transparent}
+*::-webkit-scrollbar{width:10px;height:10px}
+*::-webkit-scrollbar-track{background:transparent}
+*::-webkit-scrollbar-thumb{background:var(--border);border-radius:8px;border:2px solid transparent;background-clip:padding-box}
+*::-webkit-scrollbar-thumb:hover{background:var(--muted);background-clip:padding-box}
 body{margin:0;min-height:100vh;color:var(--text);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
   background:radial-gradient(120% 80% at 15% 0%,#2a1a5e 0%,transparent 55%),
              radial-gradient(120% 90% at 90% 10%,#123a6b 0%,transparent 50%),
