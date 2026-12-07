@@ -341,14 +341,14 @@ pub fn html_to_text(html: &str) -> String {
 }
 
 /// Build the MIME message. `extra_headers` are ones selfmail adds itself
-/// (List-Unsubscribe); `html` may already have tracking applied.
+/// (List-Unsubscribe).
 pub fn build_message(
     e: &EmailRow,
     p: &Payload,
-    html: Option<&str>,
     message_id: &str,
     extra_headers: &[(String, String)],
 ) -> Result<Message> {
+    let html = p.html.as_deref();
     let mut b = Message::builder()
         .from(e.from_addr.parse::<Mailbox>()?)
         .subject(e.subject.clone())

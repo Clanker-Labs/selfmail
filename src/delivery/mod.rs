@@ -108,12 +108,35 @@ async fn process(state: &AppState, id: i64) -> Result<()> {
     let payload: Payload = serde_json::from_str(payload_json)?;
     let settings = state.settings().await;
 
-    let rcpts: Vec<String> = match &e.pending_rcpts {
+    let mut rcpts: Vec<String> = match &e.pending_rcpts {
         Some(p) => db::from_json(Some(p)),
         None => e.all_rcpts(),
     };
     if rcpts.is_empty() {
         return fail(state, &e, "no recipients").await;
+    }
+
+    // The suppression list is checked here, not at enqueue time, so it also
+    // stops mail that was queued or scheduled before the address was added.
+    let suppressed: Vec<String> = sqlx::query_scalar(
+        "SELECT value FROM json_each(?1) WHERE lower(value) IN (SELECT lower(email) FROM suppressions)",
+    )
+    .bind(db::to_json(&rcpts))
+    .fetch_all(&state.pool)
+    .await?;
+    if !suppressed.is_empty() {
+        rcpts.retain(|r| !suppressed.contains(r));
+        events::emit_logged(
+            state,
+            "email.suppressed",
+            Some(id),
+            json!({ "email_id": id, "recipients": suppressed, "subject": e.subject }),
+        )
+        .await;
+        if rcpts.is_empty() {
+            let detail = format!("not sent: {} on the suppression list", suppressed.join(", "));
+            return finish(state, id, if e.sent_at.is_some() { "delivered" } else { "suppressed" }, &detail).await;
+        }
     }
 
     if !settings.can_send() {
@@ -130,7 +153,8 @@ async fn process(state: &AppState, id: i64) -> Result<()> {
         }
     };
 
-    let mut message = match emails::build_message(&e, &payload, payload.html.as_deref(), &message_id, &[]) {
+    let (payload, extra_headers) = personalise(state, &settings, &e, payload);
+    let mut message = match emails::build_message(&e, &payload, &message_id, &extra_headers) {
         Ok(m) => m,
         Err(err) => return fail(state, &e, &format!("could not build the message: {err}")).await,
     };
@@ -161,6 +185,50 @@ async fn process(state: &AppState, id: i64) -> Result<()> {
     record(state, &e, outcome, &settings.delivery_mode).await
 }
 
+/// Per-email touches that need the email's id: the signed unsubscribe link
+/// (and its List-Unsubscribe headers, which Gmail and Yahoo require of bulk
+/// senders), click tracking and the open pixel. All need a public URL; without
+/// one they are left out rather than pointing somewhere unreachable.
+fn personalise(
+    state: &AppState,
+    s: &crate::settings::Settings,
+    e: &EmailRow,
+    mut p: Payload,
+) -> (Payload, Vec<(String, String)>) {
+    use crate::tracking::{self, UNSUBSCRIBE_PLACEHOLDER};
+    let base = s.public_url.as_str();
+    let mut headers = Vec::new();
+    let unsub = if base.is_empty() { String::new() } else { tracking::unsubscribe_url(base, &state.secret, e.id) };
+    if let Some(html) = p.html.take() {
+        let mut html = html;
+        if !base.is_empty() && e.track_clicks {
+            html = tracking::track_clicks(&html, base, &state.secret, e.id);
+        }
+        if !base.is_empty() && e.track_opens {
+            html = tracking::add_open_pixel(&html, base, &state.secret, e.id);
+        }
+        p.html = Some(html.replace(UNSUBSCRIBE_PLACEHOLDER, &unsub));
+    }
+    p.text = p.text.map(|t| t.replace(UNSUBSCRIBE_PLACEHOLDER, &unsub));
+    if e.contact_id.is_some() && !unsub.is_empty() {
+        headers.push(("List-Unsubscribe".to_string(), format!("<{unsub}>")));
+        headers.push(("List-Unsubscribe-Post".to_string(), "List-Unsubscribe=One-Click".to_string()));
+    }
+    (p, headers)
+}
+
+/// A refusal that means the address will never work, as opposed to a policy
+/// or reputation refusal that might clear. Only these go on the suppression
+/// list: suppressing someone because their server disliked us once would be
+/// wrong.
+fn is_hard_bounce(reason: &str) -> bool {
+    let r = reason.to_ascii_lowercase();
+    ["5.1.1", "5.1.0", "5.1.2", "5.1.10", "does not exist", "user unknown", "unknown user", "no such user",
+     "mailbox not found", "mailbox unavailable", "recipient address rejected", "accepts no mail"]
+        .iter()
+        .any(|k| r.contains(k))
+}
+
 /// Turn an attempt's outcome into the email's next state.
 async fn record(state: &AppState, e: &EmailRow, o: Outcome, mode: &str) -> Result<()> {
     let id = e.id;
@@ -172,7 +240,15 @@ async fn record(state: &AppState, e: &EmailRow, o: Outcome, mode: &str) -> Resul
         let mut data = base.clone();
         data["recipient"] = json!(rcpt);
         data["reason"] = json!(reason);
+        data["hard"] = json!(is_hard_bounce(reason));
         events::emit_logged(state, "email.bounced", Some(id), data).await;
+        if is_hard_bounce(reason) {
+            sqlx::query("INSERT OR IGNORE INTO suppressions (email, reason, detail) VALUES (lower(?1), 'bounced', ?2)")
+                .bind(rcpt)
+                .bind(reason)
+                .execute(&state.pool)
+                .await?;
+        }
     }
 
     let any_accepted = !o.accepted.is_empty() || e.sent_at.is_some();

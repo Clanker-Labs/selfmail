@@ -3,6 +3,8 @@
 //! Every /v1 route but the setup probe needs an API key, presented as
 //! `Authorization: Bearer <key>` or `X-API-Key: <key>`.
 
+mod audiences;
+mod broadcasts;
 mod domains;
 mod emails;
 mod inbound;
@@ -113,6 +115,22 @@ pub fn router() -> Router<AppState> {
         .route("/inbound/:id", get(inbound::show).delete(inbound::delete))
         .route("/inbound/:id/raw", get(inbound::download))
         .route("/inbound/:id/attachments/:n", get(inbound::attachment))
+        .route("/audiences", get(audiences::list).post(audiences::create))
+        .route("/audiences/:id", axum::routing::patch(audiences::rename).delete(audiences::delete))
+        .route("/audiences/:id/contacts", get(audiences::contacts).post(audiences::add_contacts))
+        .route(
+            "/audiences/:id/contacts/:cid",
+            axum::routing::patch(audiences::update_contact).delete(audiences::delete_contact),
+        )
+        .route("/audiences/:id/tags", get(audiences::tags))
+        .route("/audiences/:id/export", get(audiences::export))
+        .route("/broadcasts", get(broadcasts::list).post(broadcasts::create))
+        .route("/broadcasts/:id", get(broadcasts::show).patch(broadcasts::update).delete(broadcasts::delete))
+        .route("/broadcasts/:id/send", post(broadcasts::send))
+        .route("/broadcasts/:id/cancel", post(broadcasts::cancel))
+        .route("/broadcasts/:id/test", post(broadcasts::test))
+        .route("/suppressions", get(broadcasts::suppressions).post(broadcasts::suppress))
+        .route("/suppressions/:email", axum::routing::delete(broadcasts::unsuppress))
         .route("/keys", get(keys::list).post(keys::create))
         .route("/keys/:id/revoke", post(keys::revoke))
         .route("/templates", get(templates::list).post(templates::create))

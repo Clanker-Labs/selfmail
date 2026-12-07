@@ -158,7 +158,7 @@ mod tests {
             ("List-Unsubscribe".to_string(), "<https://mail.example.com/u/1/abc>".to_string()),
             ("List-Unsubscribe-Post".to_string(), "List-Unsubscribe=One-Click".to_string()),
         ];
-        let mut m = crate::emails::build_message(&row, &payload, payload.html.as_deref(), "<1.x@example.com>", &unsub)
+        let mut m = crate::emails::build_message(&row, &payload, "<1.x@example.com>", &unsub)
             .unwrap();
         sign(&mut m, "example.com", "selfmail", &private).unwrap();
         let raw = m.formatted();

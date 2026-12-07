@@ -11,6 +11,7 @@
 //! large providers) or directly to each recipient's MX.
 
 mod api;
+mod broadcasts;
 mod config;
 mod db;
 mod delivery;
@@ -23,6 +24,7 @@ mod keys;
 mod settings;
 mod smtp_server;
 mod templates;
+mod tracking;
 
 use anyhow::Result;
 use axum::{extract::State, response::Html, routing::get, Router};
@@ -40,6 +42,7 @@ pub struct AppState {
     pub http: reqwest::Client,
     pub wake_sender: Arc<Notify>,
     pub wake_webhooks: Arc<Notify>,
+    pub wake_broadcasts: Arc<Notify>,
     pub relay: Arc<Mutex<Option<(String, delivery::relay::Transport)>>>,
     pub resolver: Arc<dns::Resolver>,
 }
@@ -84,12 +87,28 @@ async fn main() -> Result<()> {
         http: reqwest::Client::builder().build()?,
         wake_sender: Arc::new(Notify::new()),
         wake_webhooks: Arc::new(Notify::new()),
+        wake_broadcasts: Arc::new(Notify::new()),
         relay: Arc::new(Mutex::new(None)),
         resolver: Arc::new(dns::resolver()),
     };
 
     tokio::spawn(delivery::worker(state.clone()));
     tokio::spawn(events::worker(state.clone()));
+    tokio::spawn(broadcasts::worker(state.clone()));
+    if let Some(bind) = cfg.public_bind.clone() {
+        let public = tracking::router().layer(TraceLayer::new_for_http()).with_state(state.clone());
+        tokio::spawn(async move {
+            match tokio::net::TcpListener::bind(&bind).await {
+                Ok(l) => {
+                    tracing::info!("public links (tracking, unsubscribe) on {bind}");
+                    if let Err(e) = axum::serve(l, public).await {
+                        tracing::error!("public listener stopped: {e}");
+                    }
+                }
+                Err(e) => tracing::error!("cannot listen on {bind}: {e}"),
+            }
+        });
+    }
     if let Some(bind) = cfg.smtp_bind.clone() {
         let st = state.clone();
         tokio::spawn(async move {
