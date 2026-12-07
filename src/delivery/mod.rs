@@ -4,10 +4,12 @@
 //! mode) to every recipient domain's MX, and records what happened. Temporary
 //! failures are retried with backoff for about a day; permanent ones are final.
 
+pub mod direct;
 pub mod relay;
 
 use anyhow::Result;
 use serde_json::json;
+use sqlx::Row;
 use std::collections::VecDeque;
 use std::time::{Duration, Instant};
 
@@ -128,14 +130,34 @@ async fn process(state: &AppState, id: i64) -> Result<()> {
         }
     };
 
-    let message = match emails::build_message(&e, &payload, payload.html.as_deref(), &message_id, &[]) {
+    let mut message = match emails::build_message(&e, &payload, payload.html.as_deref(), &message_id, &[]) {
         Ok(m) => m,
         Err(err) => return fail(state, &e, &format!("could not build the message: {err}")).await,
     };
-    let raw = message.formatted();
     let from = emails::bare_address(&e.from_addr);
 
-    let outcome = relay::send(state, &settings, &from, &rcpts, &raw).await;
+    // Sign with the sender domain's key when it is one of ours. Before the
+    // DNS record is published this signature simply fails to verify, which
+    // receivers treat the same as no signature — so signing early costs nothing.
+    let from_domain = emails::domain_of(&from);
+    if let Some(d) = sqlx::query("SELECT dkim_selector, dkim_private_key FROM domains WHERE name = ?1")
+        .bind(&from_domain)
+        .fetch_optional(&state.pool)
+        .await?
+    {
+        let selector: String = d.get("dkim_selector");
+        let key: String = d.get("dkim_private_key");
+        if let Err(err) = crate::dkim::sign(&mut message, &from_domain, &selector, &key) {
+            tracing::warn!("email {id}: not DKIM-signed: {err:#}");
+        }
+    }
+    let raw = message.formatted();
+
+    let outcome = if settings.direct() {
+        direct::send(state, &settings, &from, &rcpts, &raw).await
+    } else {
+        relay::send(state, &settings, &from, &rcpts, &raw).await
+    };
     record(state, &e, outcome, &settings.delivery_mode).await
 }
 

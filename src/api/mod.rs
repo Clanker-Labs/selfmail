@@ -3,7 +3,9 @@
 //! Every /v1 route but the setup probe needs an API key, presented as
 //! `Authorization: Bearer <key>` or `X-API-Key: <key>`.
 
+mod domains;
 mod emails;
+mod inbound;
 mod keys;
 mod settings;
 mod templates;
@@ -103,6 +105,14 @@ pub fn router() -> Router<AppState> {
         .route("/emails/:id/cancel", post(emails::cancel))
         .route("/emails/:id/retry", post(emails::retry))
         .route("/messages", get(emails::legacy_messages))
+        .route("/domains", get(domains::list).post(domains::create))
+        .route("/domains/:id", get(domains::show).patch(domains::update).delete(domains::delete))
+        .route("/domains/:id/verify", post(domains::verify))
+        .route("/domains/:id/zone", get(domains::zone))
+        .route("/inbound", get(inbound::list))
+        .route("/inbound/:id", get(inbound::show).delete(inbound::delete))
+        .route("/inbound/:id/raw", get(inbound::download))
+        .route("/inbound/:id/attachments/:n", get(inbound::attachment))
         .route("/keys", get(keys::list).post(keys::create))
         .route("/keys/:id/revoke", post(keys::revoke))
         .route("/templates", get(templates::list).post(templates::create))

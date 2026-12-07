@@ -28,6 +28,9 @@ pub fn build(s: &Settings) -> Result<Transport> {
     }
     let tls = TlsParameters::builder(s.smtp_host.clone())
         .dangerous_accept_invalid_certs(s.smtp_insecure)
+        // Without this, "insecure" still fails for a relay addressed by IP or
+        // by a name its certificate does not carry — the usual LAN case.
+        .dangerous_accept_invalid_hostnames(s.smtp_insecure)
         .build()?;
     // 465 is implicit TLS; everything else negotiates STARTTLS, and refuses to
     // continue without it: relay credentials must not cross the network in clear.

@@ -152,6 +152,10 @@ pub async fn stats(_: Auth, State(state): State<AppState>) -> ApiResult<Json<Val
         "daily": daily,
         "queue": scalar("SELECT COUNT(*) FROM emails WHERE status IN ('queued', 'deferred', 'sending')").await,
         "scheduled": scalar("SELECT COUNT(*) FROM emails WHERE status = 'scheduled'").await,
+        "inbound_7_days": scalar("SELECT COUNT(*) FROM inbound_emails WHERE created_at >= datetime('now', '-7 days')").await,
+        "inbound_unread": scalar("SELECT COUNT(*) FROM inbound_emails WHERE read = 0").await,
+        "domains": scalar("SELECT COUNT(*) FROM domains").await,
+        "domains_verified": scalar("SELECT COUNT(*) FROM domains WHERE spf_ok = 1 AND dkim_ok = 1").await,
         "webhook_failures": scalar("SELECT COUNT(*) FROM webhook_deliveries WHERE status = 'failed' AND created_at >= datetime('now', '-7 days')").await,
     })))
 }

@@ -394,10 +394,37 @@ pub fn build_message(
             .content_type
             .as_deref()
             .and_then(|c| ContentType::parse(c).ok())
-            .unwrap_or_else(|| ContentType::parse("application/octet-stream").unwrap());
+            .unwrap_or_else(|| ContentType::parse(guess_type(&a.filename)).unwrap());
         mixed = mixed.singlepart(LettreAttachment::new(a.filename.clone()).body(bytes, ct));
     }
     Ok(b.multipart(mixed)?)
+}
+
+/// Content type from a filename, for attachments sent without one. A PDF
+/// labelled application/octet-stream opens as a download prompt instead of a
+/// preview in most mail clients.
+fn guess_type(filename: &str) -> &'static str {
+    let ext = filename.rsplit('.').next().unwrap_or("").to_ascii_lowercase();
+    match ext.as_str() {
+        "pdf" => "application/pdf",
+        "txt" | "log" => "text/plain",
+        "csv" => "text/csv",
+        "html" | "htm" => "text/html",
+        "ics" => "text/calendar",
+        "json" => "application/json",
+        "xml" => "application/xml",
+        "zip" => "application/zip",
+        "png" => "image/png",
+        "jpg" | "jpeg" => "image/jpeg",
+        "gif" => "image/gif",
+        "webp" => "image/webp",
+        "svg" => "image/svg+xml",
+        "doc" => "application/msword",
+        "docx" => "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        "xls" => "application/vnd.ms-excel",
+        "xlsx" => "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        _ => "application/octet-stream",
+    }
 }
 
 #[cfg(test)]

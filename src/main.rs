@@ -14,10 +14,14 @@ mod api;
 mod config;
 mod db;
 mod delivery;
+mod dkim;
+mod dns;
 mod emails;
 mod events;
+mod inbound;
 mod keys;
 mod settings;
+mod smtp_server;
 mod templates;
 
 use anyhow::Result;
@@ -37,6 +41,7 @@ pub struct AppState {
     pub wake_sender: Arc<Notify>,
     pub wake_webhooks: Arc<Notify>,
     pub relay: Arc<Mutex<Option<(String, delivery::relay::Transport)>>>,
+    pub resolver: Arc<dns::Resolver>,
 }
 
 impl AppState {
@@ -80,10 +85,19 @@ async fn main() -> Result<()> {
         wake_sender: Arc::new(Notify::new()),
         wake_webhooks: Arc::new(Notify::new()),
         relay: Arc::new(Mutex::new(None)),
+        resolver: Arc::new(dns::resolver()),
     };
 
     tokio::spawn(delivery::worker(state.clone()));
     tokio::spawn(events::worker(state.clone()));
+    if let Some(bind) = cfg.smtp_bind.clone() {
+        let st = state.clone();
+        tokio::spawn(async move {
+            if let Err(e) = smtp_server::serve(st, bind).await {
+                tracing::error!("inbound SMTP stopped: {e:#}");
+            }
+        });
+    }
 
     let app = Router::new()
         .route("/", get(dashboard))

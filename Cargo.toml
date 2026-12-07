@@ -42,3 +42,8 @@ mail-parser = "0.9"
 opt-level = 3
 lto = true
 strip = true
+
+[dev-dependencies]
+# Independent DKIM verification in tests: a signature checked by our own code
+# proves nothing.
+mail-auth = { version = "0.7", default-features = false, features = ["ring", "test"] }

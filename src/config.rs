@@ -25,6 +25,9 @@ pub struct Config {
     /// Port used when delivering directly to a recipient's MX. Always 25 in
     /// production; overridable so the whole loop can be tested locally.
     pub direct_port: u16,
+    /// Skip the MX lookup and hand every direct delivery to this host. For
+    /// testing the whole loop locally, or pinning a known exchanger.
+    pub direct_mx: Option<String>,
     /// Largest message accepted by the inbound listener.
     pub max_message_bytes: usize,
     /// Registered on first run so the service is usable before the platform is
@@ -66,6 +69,7 @@ impl Config {
                 .transpose()
                 .context("SELFMAIL_DIRECT_PORT must be a number")?
                 .unwrap_or(25),
+            direct_mx: env_opt("SELFMAIL_DIRECT_MX"),
             max_message_bytes: env_opt("SELFMAIL_MAX_MESSAGE_MB")
                 .map(|v| v.parse::<usize>())
                 .transpose()
