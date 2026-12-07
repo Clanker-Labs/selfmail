@@ -60,7 +60,7 @@ pub async fn create(pool: &SqlitePool, name: &str) -> Result<(ApiKey, String)> {
 pub async fn list(pool: &SqlitePool) -> Result<Vec<ApiKey>> {
     let rows = sqlx::query(
         r#"SELECT k.id, k.name, k.created_at, k.last_used_at, k.revoked,
-                  (SELECT COUNT(*) FROM messages m WHERE m.api_key_id = k.id) AS sends
+                  (SELECT COUNT(*) FROM emails m WHERE m.api_key_id = k.id) AS sends
            FROM api_keys k ORDER BY k.id DESC"#,
     )
     .fetch_all(pool)
@@ -112,6 +112,12 @@ pub async fn verify(pool: &SqlitePool, presented: &str) -> Result<Option<i64>> {
             .await?;
     }
     Ok(found)
+}
+
+/// Keys that still work. Zero means a fresh install: the platform may mint the
+/// first key without presenting one.
+pub async fn active_count(pool: &SqlitePool) -> Result<i64> {
+    Ok(sqlx::query_scalar("SELECT COUNT(*) FROM api_keys WHERE revoked = 0").fetch_one(pool).await?)
 }
 
 /// Ensure a bootstrap key exists so a fresh install is usable without opening
