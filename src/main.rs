@@ -21,13 +21,14 @@ mod emails;
 mod events;
 mod inbound;
 mod keys;
+mod platform;
 mod settings;
 mod smtp_server;
 mod templates;
 mod tracking;
 
 use anyhow::Result;
-use axum::{extract::State, response::Html, routing::get, Router};
+use axum::Router;
 use std::sync::Arc;
 use tokio::sync::{Mutex, Notify, RwLock};
 use tower_http::trace::TraceLayer;
@@ -119,7 +120,7 @@ async fn main() -> Result<()> {
     }
 
     let app = Router::new()
-        .route("/", get(dashboard))
+        .merge(platform::router())
         .merge(api::router())
         .layer(TraceLayer::new_for_http())
         .with_state(state.clone());
@@ -132,14 +133,4 @@ async fn main() -> Result<()> {
         })
         .await?;
     Ok(())
-}
-
-async fn dashboard(State(state): State<AppState>) -> Html<String> {
-    let s = state.settings().await;
-    let status = if s.can_send() {
-        format!("relaying via {}:{}", s.smtp_host, s.smtp_port)
-    } else {
-        "SMTP not configured — set SMTP_HOST".to_string()
-    };
-    Html(include_str!("dashboard.html").replace("{{SMTP_STATUS}}", &status))
 }
