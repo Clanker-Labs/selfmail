@@ -18,7 +18,7 @@ COPY --from=build /app/target/release/selfmail /usr/local/bin/selfmail
 COPY --from=build /app/migrations /app/migrations
 WORKDIR /app
 ENV SELFMAIL_PORT=8110
-EXPOSE 8110
+EXPOSE 8110 8111 2525
 HEALTHCHECK --interval=30s --timeout=4s --start-period=8s \
   CMD curl -fsS http://127.0.0.1:8110/health || exit 1
 CMD ["selfmail"]

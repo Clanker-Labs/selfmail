@@ -211,7 +211,7 @@ pub async fn check(r: &Resolver, d: &DomainKeys<'_>, s: &Settings) -> Check {
                 if let Ok(lookup) = r.mx_lookup(format!("{}.", d.name)).await {
                     let hosts: Vec<String> =
                         lookup.iter().map(|m| m.exchange().to_utf8().trim_end_matches('.').to_ascii_lowercase()).collect();
-                    rec.ok = hosts.iter().any(|h| *h == s.hostname);
+                    rec.ok = hosts.contains(&s.hostname);
                     rec.found = Some(hosts.join(", ")).filter(|h| !h.is_empty());
                 }
                 mx = rec.ok;

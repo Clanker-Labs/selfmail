@@ -100,10 +100,10 @@ pub async fn list(_: Auth, State(state): State<AppState>) -> ApiResult<Json<Valu
     let mut out = Vec::new();
     for r in &rows {
         let mut v = view(r);
-        v.as_object_mut().map(|o| {
+        if let Some(o) = v.as_object_mut() {
             o.remove("html");
             o.remove("text");
-        });
+        }
         v["stats"] = stats(&state, r.get("id")).await?;
         out.push(v);
     }
