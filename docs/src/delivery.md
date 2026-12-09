@@ -5,7 +5,7 @@ selfmail queues, builds and signs every email itself. The last hop, getting it t
 - **Relay** (the default): hand every email to an SMTP server you have an account with, such as your mail provider, Amazon SES, Brevo or Mailgun. It delivers from its own IP addresses.
 - **Direct**: selfmail looks up each recipient's MX records and delivers to them over port 25 itself, like any mail server.
 
-Change it in Settings → *Delivery*, or with `SELFMAIL_DELIVERY=relay|direct`. A value saved in the platform wins over the environment variable, and it takes effect without a restart.
+Choose in Settings → *Sending* (*Through a relay* or *Directly*), or with `SELFMAIL_DELIVERY=relay|direct`. A value saved in the platform wins over the environment variable, and it takes effect without a restart.
 
 ## Which one to use
 
@@ -39,7 +39,7 @@ Then set a rate limit and keep volume low at first. A new IP that sends thousand
 | SMTP port | `SMTP_PORT` | `587` |
 | Username | `SMTP_USERNAME` | none |
 | Password | `SMTP_PASSWORD` | none |
-| Accept invalid certificate | `SMTP_INSECURE=true` | off |
+| Accept an untrusted certificate | `SMTP_INSECURE=true` | off |
 
 Without a host, nothing can be sent in relay mode. Emails are still accepted, then fail with a message saying no relay is set.
 
@@ -48,7 +48,7 @@ Without a host, nothing can be sent in relay mode. Emails are still accepted, th
 - Port **465**: TLS from the first byte (implicit TLS).
 - Any other port: selfmail requires STARTTLS. If the relay doesn't offer it, the send fails rather than sending your password in clear.
 
-*Accept invalid certificate* skips certificate and hostname checks. It's meant for a relay on your own network that has a self-signed certificate or is reached by IP. Don't turn it on for a relay on the internet.
+*Accept an untrusted certificate* skips certificate and hostname checks. It's meant for a relay on your own network that has a self-signed certificate or is reached by IP. Don't turn it on for a relay on the internet.
 
 ### Test the connection
 

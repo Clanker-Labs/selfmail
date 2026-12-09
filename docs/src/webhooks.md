@@ -38,7 +38,7 @@ curl -sS http://127.0.0.1:8110/v1/webhooks \
 | `email.suppressed` | Recipients were skipped because they're on the suppression list | `email_id`, `recipients`, `subject` |
 | `email.opened` | The open pixel loaded for the first time | `email_id`, `from`, `to`, `subject`, `broadcast_id` |
 | `email.clicked` | A tracked link was clicked. Every click | Same as `email.opened`, plus `link` |
-| `email.received` | Mail arrived for one of your domains | The parsed message, see [Receiving email](receiving.md#the-emailreceived-webhook) |
+| `email.received` | Mail arrived for one of your domains | The parsed message, see [Receiving email](receiving.md) |
 | `contact.unsubscribed` | A contact used the unsubscribe link in a broadcast | `email_id`, `contact_id`, `email`, `broadcast_id` |
 
 "base" is `email_id`, `from`, `to` (an array), `subject` and `message_id`.
