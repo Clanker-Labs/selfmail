@@ -6,8 +6,11 @@ binary with a SQLite file and a web control panel.
 
 Rust (axum + lettre) · SQLite · one binary · a built-in control panel.
 
+**Docs: [clanker-labs.github.io/selfmail](https://clanker-labs.github.io/selfmail/)**:
+guides for each feature, the full API reference and how it works inside.
+
 ```bash
-curl -fsSL https://raw.githubusercontent.com/guilyx/selfmail/master/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/Clanker-Labs/selfmail/master/install.sh | bash
 ```
 
 Then open `http://127.0.0.1:8110` and the setup wizard walks you through the
@@ -190,3 +193,15 @@ docker compose up -d --build
 
 The platform is plain HTML, CSS and JS in `platform/`, embedded at compile
 time. Edit and rebuild; there is no frontend build step.
+
+The website lives in `docs/`: Markdown pages in `docs/src`, a landing page in
+`docs/static`, and `docs/build.py`, which needs only Python 3 and
+[pandoc](https://pandoc.org/installing.html):
+
+```bash
+python3 docs/build.py                       # writes _site/
+python3 -m http.server -d _site 8000        # http://127.0.0.1:8000
+```
+
+The `docs` workflow builds it on every pull request and publishes it to
+GitHub Pages on merge to `master`.

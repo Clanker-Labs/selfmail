@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>selfmail · a self-hosted mail server with a real API</title>
+<meta name="description" content="Send transactional email, receive mail for your domains and run newsletters from one Rust binary and a SQLite file. Self-hosted, with a control panel built in." />
+<meta property="og:title" content="selfmail" />
+<meta property="og:description" content="A self-hosted mail server with the API you'd expect: sending, receiving, broadcasts and webhooks in one binary." />
+<meta property="og:image" content="https://clanker-labs.github.io/selfmail/assets/img/overview.jpg" />
+<link rel="canonical" href="https://clanker-labs.github.io/selfmail/" />
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml" />
+<link rel="stylesheet" href="assets/site.css" />
+</head>
+<body>
+<header class="wrap site-head">
+  <a class="logo" href="./"><span class="mark">✉</span>selfmail</a>
+  <nav>
+    <a href="docs/index.html">Docs</a>
+    <a class="hide-sm" href="docs/api.html">API</a>
+    <a class="hide-sm" href="docs/platform.html">Platform</a>
+    <a href="https://github.com/Clanker-Labs/selfmail">GitHub</a>
+  </nav>
+</header>
+
+<main>
+  <section class="wrap hero">
+    <div>
+      <span class="eyebrow">Open source · Rust · SQLite</span>
+      <h1>Your own mail server, <em>with a real API.</em></h1>
+      <p class="lead">Send transactional email, receive mail for your domains and run newsletters from one binary and a SQLite file. Runs on your hardware, with a control panel built in.</p>
+      <div class="cta">
+        <a class="btn" href="docs/install.html">Get started</a>
+        <a class="btn ghost" href="https://github.com/Clanker-Labs/selfmail">View on GitHub</a>
+      </div>
+      <div class="install">
+        <span class="dollar">$</span>
+        <code>curl -fsSL https://raw.githubusercontent.com/Clanker-Labs/selfmail/master/install.sh | bash</code>
+        <button type="button" data-copy="curl -fsSL https://raw.githubusercontent.com/Clanker-Labs/selfmail/master/install.sh | bash">Copy</button>
+      </div>
+    </div>
+    <img class="shot" src="assets/img/overview.jpg" width="2560" height="1600" alt="The selfmail platform: delivery stats, a setup checklist and a curl snippet" />
+  </section>
+
+  <div class="wrap strip">
+    <span>One binary, one SQLite file</span>
+    <span>DKIM signing per domain</span>
+    <span>Inbound SMTP</span>
+    <span>Queue with retries</span>
+    <span>Signed webhooks</span>
+    <span>One-click unsubscribe</span>
+  </div>
+
+  <section class="wrap block" id="features">
+    <div class="block-head">
+      <h2>Everything you'd use a hosted email service for</h2>
+      <p>The parts of Resend and Mailchimp people actually use, on a server you control. Your mail, your contacts and your logs stay with you.</p>
+    </div>
+    <div class="features">
+      <a class="feature" href="docs/sending.html">
+        <div class="ic">➜</div><h3>Sending API</h3>
+        <p>To, cc, bcc, HTML and text, attachments, tags and custom headers. Schedule for later, send 100 at once, and retry safely with idempotency keys.</p>
+        <span class="more">Sending email →</span>
+      </a>
+      <a class="feature" href="docs/delivery.html">
+        <div class="ic">↻</div><h3>A queue that doesn't lose mail</h3>
+        <p>Every email is stored before it's sent. Temporary failures retry with backoff for about a day, and nothing is lost when you restart.</p>
+        <span class="more">Relay or direct →</span>
+      </a>
+      <a class="feature" href="docs/domains.html">
+        <div class="ic">✓</div><h3>Domains and DKIM</h3>
+        <p>Add a domain and get a DKIM key, the exact SPF, DKIM, DMARC and MX records to publish, a zone file, and a check that shows which are live.</p>
+        <span class="more">Domains and DNS →</span>
+      </a>
+      <a class="feature" href="docs/receiving.html">
+        <div class="ic">⇩</div><h3>Inbound email</h3>
+        <p>Point your MX records at selfmail and receive mail for your domains. Read it in the platform or get it pushed to your app as a webhook.</p>
+        <span class="more">Receiving email →</span>
+      </a>
+      <a class="feature" href="docs/broadcasts.html">
+        <div class="ic">✦</div><h3>Audiences and broadcasts</h3>
+        <p>Import contacts from CSV, tag them, and send a personalised email to a list. Open and click tracking, one-click unsubscribe and per-broadcast stats.</p>
+        <span class="more">Audiences and broadcasts →</span>
+      </a>
+      <a class="feature" href="docs/webhooks.html">
+        <div class="ic">⚡</div><h3>Webhooks</h3>
+        <p>Delivered, bounced, opened, clicked, received, unsubscribed. Signed with the Standard Webhooks format and retried until your app answers.</p>
+        <span class="more">Webhooks →</span>
+      </a>
+    </div>
+  </section>
+
+  <section class="wrap block" id="code">
+    <div class="code-demo">
+      <div>
+        <div class="block-head">
+          <h2>Send your first email in a minute</h2>
+          <p>A plain JSON API. If you've used Resend or Postmark you already know it.</p>
+        </div>
+        <ul>
+          <li><b>Returns right away</b>You get an id back as soon as the email is queued.</li>
+          <li><b>Follow every email</b><code>GET /v1/emails/:id</code> shows its timeline, or let a webhook tell you.</li>
+          <li><b>Templates on the server</b>Save a template once and send it by name with variables.</li>
+        </ul>
+      </div>
+      <div>
+        <div class="tabs" role="tablist">
+          <button class="on" data-tab="curl">curl</button>
+          <button data-tab="node">Node.js</button>
+          <button data-tab="python">Python</button>
+          <button data-tab="template">Template</button>
+        </div>
+        <div class="panel" data-panel="curl"><div class="sourceCode"><pre><code><span class="fu">curl</span> -X POST http://localhost:8110/v1/emails \
+  -H <span class="st">"Authorization: Bearer </span><span class="va">$SELFMAIL_API_KEY</span><span class="st">"</span> \
+  -H <span class="st">"Content-Type: application/json"</span> \
+  -d <span class="st">'{
+    "from": "Acme &lt;hello@acme.com&gt;",
+    "to": ["ada@example.com"],
+    "subject": "Your invoice",
+    "html": "&lt;p&gt;It is attached.&lt;/p&gt;"
+  }'</span>
+<span class="co"># {"id": 42, "status": "queued"}</span></code></pre></div></div>
+        <div class="panel" data-panel="node" hidden><div class="sourceCode"><pre><code><span class="kw">const</span> res <span class="op">=</span> <span class="kw">await</span> <span class="fu">fetch</span>(<span class="st">"http://localhost:8110/v1/emails"</span>, {
+  <span class="dt">method</span>: <span class="st">"POST"</span>,
+  <span class="dt">headers</span>: {
+    <span class="dt">Authorization</span>: <span class="st">`Bearer </span>${process.<span class="va">env</span>.<span class="va">SELFMAIL_API_KEY</span>}<span class="st">`</span>,
+    <span class="st">"Content-Type"</span>: <span class="st">"application/json"</span>,
+  },
+  <span class="dt">body</span>: <span class="bu">JSON</span>.<span class="fu">stringify</span>({
+    <span class="dt">from</span>: <span class="st">"Acme &lt;hello@acme.com&gt;"</span>,
+    <span class="dt">to</span>: [<span class="st">"ada@example.com"</span>],
+    <span class="dt">subject</span>: <span class="st">"Your invoice"</span>,
+    <span class="dt">html</span>: <span class="st">"&lt;p&gt;It is attached.&lt;/p&gt;"</span>,
+  }),
+});
+<span class="kw">const</span> { id, status } <span class="op">=</span> <span class="kw">await</span> res.<span class="fu">json</span>();</code></pre></div></div>
+        <div class="panel" data-panel="python" hidden><div class="sourceCode"><pre><code><span class="im">import</span> os, requests
+
+res <span class="op">=</span> requests.post(
+    <span class="st">"http://localhost:8110/v1/emails"</span>,
+    headers<span class="op">=</span>{<span class="st">"Authorization"</span>: <span class="ss">f"Bearer </span>{os.environ[<span class="st">'SELFMAIL_API_KEY'</span>]}<span class="ss">"</span>},
+    json<span class="op">=</span>{
+        <span class="st">"from"</span>: <span class="st">"Acme &lt;hello@acme.com&gt;"</span>,
+        <span class="st">"to"</span>: [<span class="st">"ada@example.com"</span>],
+        <span class="st">"subject"</span>: <span class="st">"Your invoice"</span>,
+        <span class="st">"html"</span>: <span class="st">"&lt;p&gt;It is attached.&lt;/p&gt;"</span>,
+    },
+)
+<span class="bu">print</span>(res.json())  <span class="co"># {'id': 42, 'status': 'queued'}</span></code></pre></div></div>
+        <div class="panel" data-panel="template" hidden><div class="sourceCode"><pre><code><span class="co"># Save it once…</span>
+<span class="fu">curl</span> -X POST http://localhost:8110/v1/templates \
+  -H <span class="st">"Authorization: Bearer </span><span class="va">$SELFMAIL_API_KEY</span><span class="st">"</span> -H <span class="st">"Content-Type: application/json"</span> \
+  -d <span class="st">'{"name": "welcome",
+       "subject": "Welcome, {{ first_name | there }}",
+       "html": "&lt;h1&gt;Hi {{ first_name | there }}&lt;/h1&gt;"}'</span>
+
+<span class="co"># …then send it by name</span>
+<span class="fu">curl</span> -X POST http://localhost:8110/v1/emails \
+  -H <span class="st">"Authorization: Bearer </span><span class="va">$SELFMAIL_API_KEY</span><span class="st">"</span> -H <span class="st">"Content-Type: application/json"</span> \
+  -d <span class="st">'{"to": "ada@example.com", "template": "welcome",
+       "variables": {"first_name": "Ada"}}'</span></code></pre></div></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="wrap block" id="platform">
+    <div class="block-head">
+      <h2>A control panel in the same binary</h2>
+      <p>A setup wizard walks you through delivery, DNS and a real test email. After that, every feature has a page. Nothing extra to deploy.</p>
+    </div>
+    <div class="gallery">
+      <figure><img class="shot" src="assets/img/wizard.jpg" width="2560" height="1600" alt="The setup wizard, asking how selfmail should send mail" loading="lazy" /><figcaption>Setup wizard: relay or direct, with a live connection test.</figcaption></figure>
+      <figure><img class="shot" src="assets/img/broadcast-report.jpg" width="2560" height="1600" alt="A sent broadcast with delivered, opened and clicked numbers" loading="lazy" /><figcaption>Broadcast stats: delivered, opened, clicked, unsubscribed.</figcaption></figure>
+      <figure><img class="shot" src="assets/img/inbox.jpg" width="2560" height="1600" alt="An email received for the domain, shown in the inbox" loading="lazy" /><figcaption>Inbox: mail for your domains, shown safely.</figcaption></figure>
+    </div>
+  </section>
+
+  <section class="wrap block" id="ports">
+    <div class="block-head">
+      <h2>Private by default</h2>
+      <p>selfmail listens on three ports and keeps them apart, so you only expose what has to be public.</p>
+    </div>
+    <div class="ports">
+      <div class="port"><div class="num">8110</div><span class="who private">Private</span><p>The API and the platform. Keep it on your network: it's the admin side.</p></div>
+      <div class="port"><div class="num">8111</div><span class="who public">Public</span><p>Tracking pixels, click redirects and unsubscribe pages. These links live in your emails, and this port serves nothing else.</p></div>
+      <div class="port"><div class="num">2525</div><span class="who public">Public</span><p>Inbound SMTP. Forward port 25 to it if you receive mail. It only accepts mail for your own domains.</p></div>
+    </div>
+  </section>
+
+  <section class="wrap block" id="delivery">
+    <div class="block-head">
+      <h2>Send through a relay, or deliver directly</h2>
+      <p>Mail sent straight from a home connection is usually dropped without a bounce, so relay is the default. Switch when your server is ready.</p>
+    </div>
+    <div class="split">
+      <div class="choice pick"><h3>Through a relay <span class="tag">default</span></h3>
+        <p>selfmail keeps the queue, logs, DKIM and webhooks. An SMTP provider with a good reputation does the last hop.</p>
+        <ul><li>Works from any connection</li><li>Any provider: Fastmail, SES, Brevo, Mailgun, Postmark…</li></ul></div>
+      <div class="choice"><h3>Directly</h3>
+        <p>selfmail delivers to each recipient's mail server itself, with per-recipient results and automatic hard-bounce suppression.</p>
+        <ul><li>Needs outbound port 25 and a clean static IP</li><li>Reverse DNS set to selfmail's hostname</li></ul></div>
+    </div>
+  </section>
+
+  <section class="wrap final">
+    <h2>Run it on your own server</h2>
+    <p>One command with Docker, then the setup wizard does the rest.</p>
+    <div class="cta">
+      <a class="btn" href="docs/install.html">Install selfmail</a>
+      <a class="btn ghost" href="docs/index.html">Read the docs</a>
+    </div>
+  </section>
+</main>
+
+<footer class="site-foot">
+  <div class="wrap">
+    <a class="logo" href="./"><span class="mark">✉</span>selfmail</a>
+    <span>Self-hosted email: sending, receiving and broadcasts.</span>
+    <nav><a href="docs/index.html">Docs</a><a href="docs/api.html">API</a><a href="https://github.com/Clanker-Labs/selfmail">GitHub</a></nav>
+  </div>
+</footer>
+<script src="assets/docs.js"></script>
+</body>
+</html>
