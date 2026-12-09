@@ -784,14 +784,21 @@ function csvToContacts(text) {
   const pick = (h) => ({ e_mail: 'email', email_address: 'email', mail: 'email', firstname: 'first_name', first: 'first_name', given_name: 'first_name',
     lastname: 'last_name', last: 'last_name', surname: 'last_name', family_name: 'last_name' }[h] || h);
   return rows.slice(hasHeader ? 1 : 0).map((r) => {
-    const c = { data: {} };
+    const c = {}; const data = {};
     head.forEach((h, i) => {
       const k = pick(h); const v = (r[i] ?? '').trim();
       if (!v) return;
       if (['email', 'first_name', 'last_name'].includes(k)) c[k] = v;
       else if (k === 'tags') c.tags = v.split(/[;|,]/).map((s) => s.trim()).filter(Boolean);
-      else c.data[k] = v;
+      // Columns from our own export. An old export must never resubscribe
+      // anyone, so only "unsubscribed: yes" is carried over.
+      else if (k === 'unsubscribed') { if (/^(true|1|yes)$/i.test(v)) c.unsubscribed = true; }
+      else if (k === 'created_at') { /* set by selfmail */ }
+      else data[k] = v;
     });
+    // Sending `data` replaces a contact's saved fields, so only send it when
+    // the file has some.
+    if (Object.keys(data).length) c.data = data;
     return c;
   }).filter((c) => c.email);
 }

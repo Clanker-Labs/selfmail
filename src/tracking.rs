@@ -82,6 +82,7 @@ pub fn router() -> Router<AppState> {
         .route("/t/o/:id/:tok", get(open))
         .route("/t/c/:id/:tok", get(click))
         .route("/u/:id/:tok", get(unsubscribe_page).post(unsubscribe))
+        .route("/u/test", get(test_unsubscribe).post(test_unsubscribe))
         .route("/health", get(|| async { "ok" }))
 }
 
@@ -192,6 +193,14 @@ async fn resolve(state: &AppState, id: i64, tok: &str) -> Option<Target> {
         audience: r.get("audience"),
         broadcast_id: r.get("broadcast_id"),
     })
+}
+
+/// Where the unsubscribe link in a broadcast test points. It unsubscribes no one.
+async fn test_unsubscribe() -> Html<String> {
+    page(
+        "Unsubscribe (test)",
+        "<h1>This was a test email</h1><p>In a real send, this link takes the recipient to a page where they can unsubscribe. Nothing was changed.</p>",
+    )
 }
 
 async fn unsubscribe_page(State(state): State<AppState>, Path((id, tok)): Path<(i64, String)>) -> Response {

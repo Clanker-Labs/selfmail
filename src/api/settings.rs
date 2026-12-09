@@ -94,7 +94,7 @@ pub async fn test_relay(
             s.smtp_host = v.trim().to_string();
         }
         if let Some(v) = o.get("smtp_port").and_then(Value::as_u64) {
-            s.smtp_port = v as u16;
+            s.smtp_port = u16::try_from(v).ok().filter(|p| *p > 0).ok_or_else(|| bad("smtp_port must be 1-65535"))?;
         }
         if let Some(v) = o.get("smtp_username").and_then(Value::as_str) {
             s.smtp_username = v.to_string();

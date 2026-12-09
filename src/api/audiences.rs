@@ -6,7 +6,7 @@ use axum::{
     response::IntoResponse,
     Json,
 };
-use lettre::message::Mailbox;
+use lettre::Address;
 use serde::Deserialize;
 use serde_json::{json, Map, Value};
 use sqlx::Row;
@@ -112,14 +112,25 @@ pub struct ContactQuery {
 
 const CONTACT_COLUMNS: &str = "id, email, first_name, last_name, tags, data, unsubscribed, unsubscribed_at, created_at";
 
+/// 404 for an audience that doesn't exist, rather than an empty list that
+/// looks like an empty audience.
+async fn ensure_audience(state: &AppState, aid: i64) -> ApiResult<()> {
+    let exists: Option<i64> = sqlx::query_scalar("SELECT id FROM audiences WHERE id = ?1")
+        .bind(aid)
+        .fetch_optional(&state.pool)
+        .await?;
+    exists.map(|_| ()).ok_or_else(|| not_found("audience"))
+}
+
 pub async fn contacts(
     _: Auth,
     State(state): State<AppState>,
     Path(aid): Path<i64>,
     Query(q): Query<ContactQuery>,
 ) -> ApiResult<Json<Value>> {
+    ensure_audience(&state, aid).await?;
     let limit = q.limit.unwrap_or(100).clamp(1, 1000);
-    let like = q.q.as_ref().map(|s| format!("%{}%", s.trim()));
+    let like = q.q.as_ref().map(|s| db::like(s));
     let unsub = match q.status.as_deref() {
         Some("subscribed") => Some(false),
         Some("unsubscribed") => Some(true),
@@ -128,7 +139,7 @@ pub async fn contacts(
     let rows = sqlx::query(&format!(
         "SELECT {CONTACT_COLUMNS} FROM contacts
          WHERE audience_id = ?1
-           AND (?2 IS NULL OR email LIKE ?2 OR first_name LIKE ?2 OR last_name LIKE ?2)
+           AND (?2 IS NULL OR email LIKE ?2 ESCAPE '\\' OR first_name LIKE ?2 ESCAPE '\\' OR last_name LIKE ?2 ESCAPE '\\')
            AND (?3 IS NULL OR EXISTS (SELECT 1 FROM json_each(contacts.tags) WHERE value = ?3))
            AND (?4 IS NULL OR unsubscribed = ?4)
            AND (?5 IS NULL OR id < ?5)
@@ -178,13 +189,7 @@ pub async fn add_contacts(
     Path(aid): Path<i64>,
     Json(body): Json<OneOrMany>,
 ) -> ApiResult<impl IntoResponse> {
-    let exists: Option<i64> = sqlx::query_scalar("SELECT id FROM audiences WHERE id = ?1")
-        .bind(aid)
-        .fetch_optional(&state.pool)
-        .await?;
-    if exists.is_none() {
-        return Err(not_found("audience"));
-    }
+    ensure_audience(&state, aid).await?;
     let (list, single) = match body {
         OneOrMany::One(c) => (vec![c], true),
         OneOrMany::Many(v) => (v, false),
@@ -198,7 +203,7 @@ pub async fn add_contacts(
     let mut tx = state.pool.begin().await?;
     for c in list {
         let email = c.email.trim().to_ascii_lowercase();
-        if let Err(e) = email.parse::<Mailbox>() {
+        if let Err(e) = email.parse::<Address>() {
             skipped.push(json!({ "email": c.email, "error": e.to_string() }));
             continue;
         }
@@ -339,6 +344,7 @@ pub async fn delete_contact(
 /// Tags in use in an audience, with how many subscribed contacts carry each —
 /// what a broadcast can target.
 pub async fn tags(_: Auth, State(state): State<AppState>, Path(aid): Path<i64>) -> ApiResult<Json<Value>> {
+    ensure_audience(&state, aid).await?;
     let rows = sqlx::query(
         "SELECT t.value AS tag, COUNT(*) AS n FROM contacts c, json_each(c.tags) t
          WHERE c.audience_id = ?1 AND c.unsubscribed = 0 GROUP BY t.value ORDER BY t.value",
@@ -362,6 +368,7 @@ fn csv_field(s: &str) -> String {
 
 /// The whole audience as CSV — your list is yours to take elsewhere.
 pub async fn export(_: Auth, State(state): State<AppState>, Path(aid): Path<i64>) -> ApiResult<impl IntoResponse> {
+    ensure_audience(&state, aid).await?;
     let rows = sqlx::query(&format!("SELECT {CONTACT_COLUMNS} FROM contacts WHERE audience_id = ?1 ORDER BY id"))
         .bind(aid)
         .fetch_all(&state.pool)

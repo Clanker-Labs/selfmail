@@ -90,6 +90,20 @@ pub fn from_json<T: DeserializeOwned + Default>(s: Option<&str>) -> T {
     s.and_then(|s| serde_json::from_str(s).ok()).unwrap_or_default()
 }
 
+/// A LIKE pattern that finds `s` anywhere, with `%`, `_` and `\` in it taken
+/// literally. Use with `ESCAPE '\'`.
+pub fn like(s: &str) -> String {
+    let mut out = String::from("%");
+    for c in s.trim().chars() {
+        if matches!(c, '%' | '_' | '\\') {
+            out.push('\\');
+        }
+        out.push(c);
+    }
+    out.push('%');
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -103,5 +117,11 @@ mod tests {
         let delta = soon - Utc::now();
         assert!(delta > Duration::minutes(9) && delta <= Duration::minutes(10));
         assert!(parse_when("next tuesday").is_err());
+    }
+
+    #[test]
+    fn like_escapes_wildcards() {
+        assert_eq!(super::like(" 50%_off "), "%50\\%\\_off%");
+        assert_eq!(super::like("a\\b"), "%a\\\\b%");
     }
 }

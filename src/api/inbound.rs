@@ -25,11 +25,11 @@ pub struct ListQuery {
 
 pub async fn list(_: Auth, State(state): State<AppState>, Query(q): Query<ListQuery>) -> ApiResult<Json<Value>> {
     let limit = q.limit.unwrap_or(50).clamp(1, 500);
-    let like = q.q.as_ref().map(|s| format!("%{}%", s.trim()));
+    let like = q.q.as_ref().map(|s| db::like(s));
     let rows = sqlx::query(
         "SELECT id, mail_from, rcpt_to, from_header, subject, size, tls, read, remote_addr, created_at
          FROM inbound_emails
-         WHERE (?1 IS NULL OR from_header LIKE ?1 OR subject LIKE ?1 OR rcpt_to LIKE ?1 OR mail_from LIKE ?1)
+         WHERE (?1 IS NULL OR from_header LIKE ?1 ESCAPE '\\' OR subject LIKE ?1 ESCAPE '\\' OR rcpt_to LIKE ?1 ESCAPE '\\' OR mail_from LIKE ?1 ESCAPE '\\')
            AND (?2 IS NULL OR id < ?2)
          ORDER BY id DESC LIMIT ?3",
     )

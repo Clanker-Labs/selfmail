@@ -93,7 +93,10 @@ async fn main() -> Result<()> {
         resolver: Arc::new(dns::resolver()),
     };
 
-    tokio::spawn(delivery::worker(state.clone()));
+    // On shutdown the sender stops taking new emails and finishes the ones in
+    // flight, so nothing a relay already accepted is sent again on restart.
+    let (stop_tx, stop_rx) = tokio::sync::watch::channel(false);
+    let sender = tokio::spawn(delivery::worker(state.clone(), stop_rx));
     tokio::spawn(events::worker(state.clone()));
     tokio::spawn(broadcasts::worker(state.clone()));
     if let Some(bind) = cfg.public_bind.clone() {
@@ -127,10 +130,34 @@ async fn main() -> Result<()> {
 
     let listener = tokio::net::TcpListener::bind(&cfg.bind).await?;
     tracing::info!("selfmail API + platform on {}", cfg.bind);
-    axum::serve(listener, app)
-        .with_graceful_shutdown(async {
-            let _ = tokio::signal::ctrl_c().await;
-        })
-        .await?;
+    axum::serve(listener, app).with_graceful_shutdown(shutdown_signal()).await?;
+
+    tracing::info!("shutting down: finishing sends in progress");
+    let _ = stop_tx.send(true);
+    if tokio::time::timeout(std::time::Duration::from_secs(25), sender).await.is_err() {
+        tracing::warn!("sends still in progress after 25s; they will be retried on the next start");
+    }
     Ok(())
+}
+
+/// Ctrl-C, or SIGTERM from `docker stop` (selfmail is PID 1 in the container).
+async fn shutdown_signal() {
+    let ctrl_c = async {
+        let _ = tokio::signal::ctrl_c().await;
+    };
+    #[cfg(unix)]
+    let term = async {
+        match tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate()) {
+            Ok(mut s) => {
+                s.recv().await;
+            }
+            Err(_) => std::future::pending::<()>().await,
+        }
+    };
+    #[cfg(not(unix))]
+    let term = std::future::pending::<()>();
+    tokio::select! {
+        _ = ctrl_c => {}
+        _ = term => {}
+    }
 }

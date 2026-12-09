@@ -88,6 +88,9 @@ async fn prepare(state: &AppState, key_id: i64, req: SendRequest, idem: Option<S
     let vars = req.variables.unwrap_or_default();
 
     let template_ref = req.template.or(req.template_id.map(TemplateRef::Id));
+    // Without a template or variables there is nothing to fill in, and a
+    // literal `{{ }}` in the body (a code sample, say) must go out as written.
+    let templated = template_ref.is_some() || !vars.is_empty();
     let (t_subject, t_html, t_text) = match template_ref {
         Some(t) => {
             let row = match &t {
@@ -109,11 +112,16 @@ async fn prepare(state: &AppState, key_id: i64, req: SendRequest, idem: Option<S
     let subject = req.subject.or(t_subject).unwrap_or_default();
     let html = req.html.or(t_html);
     let text = req.text.or(t_text);
-    // Rendering text without tags is a no-op, so this runs unconditionally:
-    // variables work with or without a stored template.
-    let subject = templates::render(&subject, &vars, false);
-    let html = html.map(|h| templates::render(&h, &vars, true));
-    let text = text.map(|t| templates::render(&t, &vars, false));
+    // Variables work with or without a stored template.
+    let (subject, html, text) = if templated {
+        (
+            templates::render(&subject, &vars, false),
+            html.map(|h| templates::render(&h, &vars, true)),
+            text.map(|t| templates::render(&t, &vars, false)),
+        )
+    } else {
+        (subject, html, text)
+    };
 
     let mut headers = Vec::new();
     for (k, v) in req.headers.unwrap_or_default() {
@@ -214,11 +222,11 @@ pub struct ListQuery {
 
 pub async fn list(_: Auth, State(state): State<AppState>, Query(q): Query<ListQuery>) -> ApiResult<Json<Value>> {
     let limit = q.limit.unwrap_or(50).clamp(1, 500);
-    let like = q.q.as_ref().map(|s| format!("%{}%", s.trim()));
+    let like = q.q.as_ref().map(|s| db::like(s));
     let rows = sqlx::query_as::<_, emails::EmailRow>(&format!(
         "SELECT {COLUMNS} FROM emails
          WHERE (?1 IS NULL OR status = ?1)
-           AND (?2 IS NULL OR to_addrs LIKE ?2 OR subject LIKE ?2 OR from_addr LIKE ?2)
+           AND (?2 IS NULL OR to_addrs LIKE ?2 ESCAPE '\\' OR subject LIKE ?2 ESCAPE '\\' OR from_addr LIKE ?2 ESCAPE '\\')
            AND (?3 IS NULL OR broadcast_id = ?3)
            AND (?4 IS NULL OR id < ?4)
          ORDER BY id DESC LIMIT ?5"

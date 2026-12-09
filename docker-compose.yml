@@ -12,6 +12,8 @@ services:
     image: selfmail:latest
     container_name: selfmail
     restart: unless-stopped
+    # Time to finish sends in progress after `docker stop`.
+    stop_grace_period: 30s
     environment:
       SELFMAIL_PORT: 8110
       SELFMAIL_PUBLIC_PORT: 8111

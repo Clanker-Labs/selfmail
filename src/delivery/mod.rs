@@ -23,7 +23,7 @@ const BACKOFF: &[i64] = &[60, 300, 900, 1800, 3600, 7200, 14400, 28800, 43200];
 /// How many emails are in flight at once.
 const CONCURRENCY: usize = 8;
 
-pub async fn worker(state: AppState) {
+pub async fn worker(state: AppState, mut stop: tokio::sync::watch::Receiver<bool>) {
     // Anything still "sending" was interrupted by a restart: try it again.
     if let Err(e) = sqlx::query("UPDATE emails SET status = 'queued' WHERE status = 'sending'")
         .execute(&state.pool)
@@ -32,7 +32,9 @@ pub async fn worker(state: AppState) {
         tracing::error!("could not requeue interrupted sends: {e}");
     }
     let mut window: VecDeque<Instant> = VecDeque::new();
-    loop {
+    // A tick waits for every send it started, so stopping between ticks
+    // never cuts one off.
+    while !*stop.borrow() {
         match tick(&state, &mut window).await {
             // A full batch means there is probably more; go again straight away.
             Ok(n) if n >= CONCURRENCY => continue,
@@ -42,6 +44,7 @@ pub async fn worker(state: AppState) {
         tokio::select! {
             _ = state.wake_sender.notified() => {}
             _ = tokio::time::sleep(Duration::from_secs(2)) => {}
+            _ = stop.changed() => {}
         }
     }
 }
@@ -82,7 +85,12 @@ async fn tick(state: &AppState, window: &mut VecDeque<Instant>) -> Result<usize>
                 // Never leave a row stuck in "sending", and say so.
                 let detail = format!("internal error: {e:#}");
                 if finish(&state, id, "failed", &detail).await.is_ok() {
-                    events::emit_logged(&state, "email.failed", Some(id), json!({ "email_id": id, "detail": detail })).await;
+                    let mut data = match emails::get(&state.pool, id).await {
+                        Ok(Some(row)) => event_data(&row),
+                        _ => json!({ "email_id": id }),
+                    };
+                    data["detail"] = json!(detail);
+                    events::emit_logged(&state, "email.failed", Some(id), data).await;
                 }
             }
         });
@@ -237,7 +245,7 @@ fn is_hard_bounce(reason: &str) -> bool {
 /// Turn an attempt's outcome into the email's next state.
 async fn record(state: &AppState, e: &EmailRow, o: Outcome, mode: &str) -> Result<()> {
     let id = e.id;
-    let base = json!({ "email_id": id, "from": e.from_addr, "to": e.to(), "subject": e.subject, "message_id": e.message_id });
+    let base = event_data(e);
 
     // A relay saying no is a failure of the send; only a recipient's own
     // server saying no is a bounce.
@@ -331,14 +339,16 @@ async fn record(state: &AppState, e: &EmailRow, o: Outcome, mode: &str) -> Resul
     Ok(())
 }
 
+/// The fields every email.* event carries.
+fn event_data(e: &EmailRow) -> serde_json::Value {
+    json!({ "email_id": e.id, "from": e.from_addr, "to": e.to(), "subject": e.subject, "message_id": e.message_id })
+}
+
 async fn fail(state: &AppState, e: &EmailRow, detail: &str) -> Result<()> {
     finish(state, e.id, "failed", detail).await?;
-    events::emit_logged(
-        state,
-        "email.failed",
-        Some(e.id),
-        json!({ "email_id": e.id, "from": e.from_addr, "to": e.to(), "subject": e.subject, "detail": detail }),
-    )
+    let mut data = event_data(e);
+    data["detail"] = json!(detail);
+    events::emit_logged(state, "email.failed", Some(e.id), data)
     .await;
     Ok(())
 }

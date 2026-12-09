@@ -114,7 +114,7 @@ async fn tick(state: &AppState) -> Result<()> {
     let due = sqlx::query(
         "SELECT d.id, d.payload, d.attempts, d.event_type, w.url, w.secret
          FROM webhook_deliveries d JOIN webhooks w ON w.id = d.webhook_id
-         WHERE d.status = 'pending' AND d.next_attempt_at <= ?1
+         WHERE d.status = 'pending' AND d.next_attempt_at <= ?1 AND w.enabled = 1
          ORDER BY d.id LIMIT 50",
     )
     .bind(db::now())

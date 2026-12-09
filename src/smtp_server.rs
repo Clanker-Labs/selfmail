@@ -295,15 +295,19 @@ async fn run<S: AsyncRead + AsyncWrite + Unpin>(
                 reply(&mut io, "354 End data with <CR><LF>.<CR><LF>").await?;
                 let mut data = Vec::new();
                 let mut too_big = false;
+                // Lines over 1 MiB arrive in pieces; only the first piece of
+                // a line can be the end marker or carry a stuffed dot.
+                let mut line_start = true;
                 loop {
                     if !read_line(&mut io, 1 << 20, &mut line).await? {
                         return Ok(End::Closed);
                     }
-                    if line == b".\r\n" || line == b".\n" {
+                    let at_start = std::mem::replace(&mut line_start, line.ends_with(b"\n"));
+                    if at_start && (line == b".\r\n" || line == b".\n") {
                         break;
                     }
                     // Dot-unstuffing (RFC 5321 §4.5.2).
-                    let chunk = if line.first() == Some(&b'.') { &line[1..] } else { &line[..] };
+                    let chunk = if at_start && line.first() == Some(&b'.') { &line[1..] } else { &line[..] };
                     if data.len() + chunk.len() > sess.max_bytes {
                         too_big = true;
                     } else if !too_big {

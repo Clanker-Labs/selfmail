@@ -13,6 +13,7 @@ use sqlx::Row;
 
 use super::{bad, not_found, ApiErr, ApiResult, Auth};
 use crate::emails::{self, NewEmail, Payload};
+use crate::tracking::UNSUBSCRIBE_PLACEHOLDER;
 use crate::{broadcasts, db, AppState};
 
 const COLUMNS: &str = "b.id, b.name, b.audience_id, a.name AS audience, b.tag, b.from_addr, b.reply_to, b.subject, \
@@ -319,20 +320,27 @@ pub async fn cancel(_: Auth, State(state): State<AppState>, Path(id): Path<i64>)
         "sending" | "sent" => "canceled",
         other => return Err(ApiErr(StatusCode::CONFLICT, format!("nothing to cancel: it is {other}"))),
     };
-    sqlx::query("UPDATE broadcasts SET status = ?2, updated_at = ?3 WHERE id = ?1")
-        .bind(id)
-        .bind(next)
-        .bind(db::now())
-        .execute(&state.pool)
-        .await?;
+    let mut tx = state.pool.begin().await?;
     let stopped = sqlx::query(
         "UPDATE emails SET status = 'canceled', payload = NULL, detail = 'broadcast canceled'
          WHERE broadcast_id = ?1 AND status IN ('queued', 'deferred', 'scheduled')",
     )
     .bind(id)
-    .execute(&state.pool)
+    .execute(&mut *tx)
     .await?
     .rows_affected();
+    // A sent broadcast with nothing left in the queue went out in full:
+    // calling it canceled would be wrong.
+    if status == "sent" && stopped == 0 {
+        return Err(ApiErr(StatusCode::CONFLICT, "nothing to cancel: every email has already gone out".into()));
+    }
+    sqlx::query("UPDATE broadcasts SET status = ?2, updated_at = ?3 WHERE id = ?1")
+        .bind(id)
+        .bind(next)
+        .bind(db::now())
+        .execute(&mut *tx)
+        .await?;
+    tx.commit().await?;
     Ok(Json(json!({ "id": id, "status": next, "emails_canceled": stopped })))
 }
 
@@ -369,6 +377,10 @@ pub async fn test(
         r.get::<Option<String>, _>("text").as_deref(),
         &vars,
     );
+    let base = state.settings().await.public_url;
+    let test_link = if base.is_empty() { "#".to_string() } else { format!("{}/u/test", base.trim_end_matches('/')) };
+    let html = html.map(|h| h.replace(UNSUBSCRIBE_PLACEHOLDER, &test_link));
+    let text = text.map(|t| t.replace(UNSUBSCRIBE_PLACEHOLDER, &test_link));
     let e = NewEmail {
         api_key_id: Some(key),
         from: r.get("from_addr"),
@@ -394,9 +406,9 @@ pub async fn suppressions(
     State(state): State<AppState>,
     Query(q): Query<SuppressionQuery>,
 ) -> ApiResult<Json<Value>> {
-    let like = q.q.as_ref().map(|s| format!("%{}%", s.trim()));
+    let like = q.q.as_ref().map(|s| db::like(s));
     let rows = sqlx::query(
-        "SELECT email, reason, detail, created_at FROM suppressions WHERE (?1 IS NULL OR email LIKE ?1)
+        "SELECT email, reason, detail, created_at FROM suppressions WHERE (?1 IS NULL OR email LIKE ?1 ESCAPE '\\')
          ORDER BY created_at DESC LIMIT 1000",
     )
     .bind(&like)
@@ -422,7 +434,7 @@ pub struct SuppressBody {
 
 pub async fn suppress(_: Auth, State(state): State<AppState>, Json(b): Json<SuppressBody>) -> ApiResult<impl IntoResponse> {
     let email = b.email.trim().to_ascii_lowercase();
-    email.parse::<Mailbox>().map_err(|e| bad(format!("invalid address: {e}")))?;
+    email.parse::<lettre::Address>().map_err(|e| bad(format!("invalid address: {e}")))?;
     sqlx::query(
         "INSERT INTO suppressions (email, reason) VALUES (?1, ?2)
          ON CONFLICT(email) DO UPDATE SET reason = excluded.reason",

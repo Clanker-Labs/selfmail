@@ -48,7 +48,7 @@ pub async fn create(pool: &SqlitePool, name: &str) -> Result<(ApiKey, String)> {
         ApiKey {
             id,
             name: name.to_string(),
-            created_at: chrono::Utc::now().to_rfc3339(),
+            created_at: crate::db::now(),
             last_used_at: None,
             revoked: false,
             sends: 0,
