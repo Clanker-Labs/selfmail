@@ -1,19 +1,19 @@
 [package]
 name = "selfmail"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
-description = "Self-hosted mail relay with an API-key send API and a management dashboard"
+description = "Self-hosted mail server and email platform: transactional API, inbound SMTP, audiences and broadcasts"
 license = "MIT"
 
 [dependencies]
 axum = { version = "0.7", features = ["macros"] }
-tokio = { version = "1", features = ["rt-multi-thread", "macros", "signal"] }
+tokio = { version = "1", features = ["full"] }
 tower-http = { version = "0.5", features = ["trace", "cors"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sqlx = { version = "0.7", features = ["runtime-tokio", "sqlite", "chrono", "macros"] }
 lettre = { version = "0.11", default-features = false, features = [
-  "smtp-transport", "tokio1-rustls-tls", "builder", "pool",
+  "smtp-transport", "tokio1-rustls-tls", "builder", "pool", "dkim",
 ] }
 chrono = { version = "0.4", features = ["serde"] }
 rand = "0.8"
@@ -24,8 +24,26 @@ tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 anyhow = "1"
 thiserror = "1"
+base64 = "0.22"
+hmac = "0.12"
+regex = "1"
+url = "2"
+# Everything TLS uses rustls with the ring provider, the same one lettre uses,
+# so a single crypto provider is compiled in.
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12", "logging"] }
+tokio-rustls = { version = "0.26", default-features = false, features = ["ring", "tls12", "logging"] }
+rustls-pemfile = "2"
+rsa = { version = "0.9", features = ["pem"] }
+hickory-resolver = "0.24"
+mail-parser = "0.9"
 
 [profile.release]
 opt-level = 3
 lto = true
 strip = true
+
+[dev-dependencies]
+# Independent DKIM verification in tests: a signature checked by our own code
+# proves nothing.
+mail-auth = { version = "0.7", default-features = false, features = ["ring", "test"] }

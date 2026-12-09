@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>{{title}} · selfmail docs</title>
+<meta name="description" content="{{description}}" />
+<link rel="icon" href="../assets/favicon.svg" type="image/svg+xml" />
+<link rel="stylesheet" href="../assets/site.css" />
+</head>
+<body class="docs">
+<header class="topbar">
+  <button class="menu" aria-label="Open the menu" aria-expanded="false">☰</button>
+  <a class="logo" href="../index.html"><span class="mark">✉</span>selfmail</a>
+  <span class="crumb">docs</span>
+  <div class="search">
+    <input type="search" placeholder="Search the docs" aria-label="Search the docs" autocomplete="off" />
+    <kbd>/</kbd>
+    <div class="results" hidden></div>
+  </div>
+  <a class="gh" href="{{repo}}">GitHub</a>
+</header>
+<div class="docs-grid">
+  <nav class="sidebar" aria-label="Docs">{{nav}}</nav>
+  <main class="content">
+    <article>
+      <h1>{{title}}</h1>
+      {{body}}
+    </article>
+    <nav class="pager" aria-label="Pages">{{pager}}</nav>
+    <p class="edit"><a href="{{edit}}">Edit this page on GitHub</a></p>
+  </main>
+  <aside class="toc" aria-label="On this page"><div class="toc-title">On this page</div>{{toc}}</aside>
+</div>
+<script src="../assets/docs.js"></script>
+</body>
+</html>

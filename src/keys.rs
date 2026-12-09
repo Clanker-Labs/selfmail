@@ -48,7 +48,7 @@ pub async fn create(pool: &SqlitePool, name: &str) -> Result<(ApiKey, String)> {
         ApiKey {
             id,
             name: name.to_string(),
-            created_at: chrono::Utc::now().to_rfc3339(),
+            created_at: crate::db::now(),
             last_used_at: None,
             revoked: false,
             sends: 0,
@@ -60,7 +60,7 @@ pub async fn create(pool: &SqlitePool, name: &str) -> Result<(ApiKey, String)> {
 pub async fn list(pool: &SqlitePool) -> Result<Vec<ApiKey>> {
     let rows = sqlx::query(
         r#"SELECT k.id, k.name, k.created_at, k.last_used_at, k.revoked,
-                  (SELECT COUNT(*) FROM messages m WHERE m.api_key_id = k.id) AS sends
+                  (SELECT COUNT(*) FROM emails m WHERE m.api_key_id = k.id) AS sends
            FROM api_keys k ORDER BY k.id DESC"#,
     )
     .fetch_all(pool)
@@ -114,16 +114,27 @@ pub async fn verify(pool: &SqlitePool, presented: &str) -> Result<Option<i64>> {
     Ok(found)
 }
 
+/// Keys that still work. Zero means a fresh install: the platform may mint the
+/// first key without presenting one.
+pub async fn active_count(pool: &SqlitePool) -> Result<i64> {
+    Ok(sqlx::query_scalar("SELECT COUNT(*) FROM api_keys WHERE revoked = 0").fetch_one(pool).await?)
+}
+
 /// Ensure a bootstrap key exists so a fresh install is usable without opening
 /// the dashboard first. Idempotent: if the key already resolves, do nothing.
 pub async fn ensure_bootstrap(pool: &SqlitePool, key: &str) -> Result<bool> {
     if verify(pool, key).await?.is_some() {
         return Ok(false);
     }
-    let digest = hash(key);
-    sqlx::query("INSERT INTO api_keys (name, key_hash) VALUES ('bootstrap', ?1)")
-        .bind(&digest)
+    // Already there but revoked: leave it revoked. Revoking must stick.
+    let inserted = sqlx::query("INSERT OR IGNORE INTO api_keys (name, key_hash) VALUES ('bootstrap', ?1)")
+        .bind(hash(key))
         .execute(pool)
-        .await?;
-    Ok(true)
+        .await?
+        .rows_affected()
+        > 0;
+    if !inserted {
+        tracing::warn!("SELFMAIL_BOOTSTRAP_API_KEY was revoked and stays revoked; remove it from the environment");
+    }
+    Ok(inserted)
 }

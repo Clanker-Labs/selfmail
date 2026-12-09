@@ -1,29 +1,49 @@
-# selfmail — a mail relay for a private network.
-# Loopback-bound by default: this sends mail on behalf of anything that can
-# reach it, so it should not be exposed beyond a network you control.
+# selfmail — a self-hosted mail server and email platform.
+#
+# Every port is bound to loopback by default. Open them up on purpose:
+#   8110  API + platform. Keep it private: it is the admin surface.
+#   8111  Tracking and unsubscribe links. These live in your emails, so put
+#         this behind your reverse proxy and set SELFMAIL_PUBLIC_URL to it.
+#   2525  Inbound SMTP. To receive mail from the internet, publish it as
+#         "25:2525" and point your domains' MX records at this host.
 services:
   selfmail:
     build: .
     image: selfmail:latest
     container_name: selfmail
     restart: unless-stopped
+    # Time to finish sends in progress after `docker stop`.
+    stop_grace_period: 30s
     environment:
       SELFMAIL_PORT: 8110
+      SELFMAIL_PUBLIC_PORT: 8111
+      SELFMAIL_SMTP_PORT: 2525
       SELFMAIL_DATABASE_URL: sqlite:///data/selfmail.db?mode=rwc
-      # Upstream relay. Without SMTP_HOST the service still runs and the
-      # dashboard explains that sending is unavailable.
+      # Everything below can also be set from the platform's Settings page,
+      # which then takes precedence over these values.
       SMTP_HOST: ${SMTP_HOST:-}
       SMTP_PORT: ${SMTP_PORT:-587}
       SMTP_USERNAME: ${SMTP_USERNAME:-}
       SMTP_PASSWORD: ${SMTP_PASSWORD:-}
       SMTP_FROM: ${SMTP_FROM:-selfmail <noreply@localhost>}
       SMTP_INSECURE: ${SMTP_INSECURE:-false}
+      SELFMAIL_DELIVERY: ${SELFMAIL_DELIVERY:-relay}
+      SELFMAIL_HOSTNAME: ${SELFMAIL_HOSTNAME:-}
+      SELFMAIL_PUBLIC_URL: ${SELFMAIL_PUBLIC_URL:-}
+      SELFMAIL_SEND_RATE: ${SELFMAIL_SEND_RATE:-0}
       SELFMAIL_BOOTSTRAP_API_KEY: ${SELFMAIL_BOOTSTRAP_API_KEY:-}
+      # STARTTLS for inbound SMTP: mount your certificate (e.g. from your
+      # reverse proxy) into ./tls and uncomment.
+      # SELFMAIL_TLS_CERT: /tls/fullchain.pem
+      # SELFMAIL_TLS_KEY: /tls/privkey.pem
       RUST_LOG: ${RUST_LOG:-selfmail=info}
     ports:
       - "127.0.0.1:${SELFMAIL_PORT:-8110}:8110"
+      - "127.0.0.1:${SELFMAIL_PUBLIC_PORT:-8111}:8111"
+      - "127.0.0.1:${SELFMAIL_SMTP_PORT:-2525}:2525"
     volumes:
       - selfmail-data:/data
+      # - ./tls:/tls:ro
     # Declared here rather than attached afterwards: a post-hoc
     # `docker network connect` does NOT survive a rebuild, so the app silently
     # loses its mail relay the next time it is rebuilt.
