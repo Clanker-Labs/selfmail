@@ -137,6 +137,13 @@ pub async fn delete(_: Auth, State(state): State<AppState>, Path(id): Path<i64>)
 }
 
 pub async fn deliveries(_: Auth, State(state): State<AppState>, Path(id): Path<i64>) -> ApiResult<Json<Value>> {
+    let exists: Option<i64> = sqlx::query_scalar("SELECT id FROM webhooks WHERE id = ?1")
+        .bind(id)
+        .fetch_optional(&state.pool)
+        .await?;
+    if exists.is_none() {
+        return Err(not_found("webhook"));
+    }
     let rows = sqlx::query(
         "SELECT id, event_type, status, attempts, response_code, last_error, created_at, delivered_at, next_attempt_at
          FROM webhook_deliveries WHERE webhook_id = ?1 ORDER BY id DESC LIMIT 100",

@@ -79,8 +79,11 @@ async fn tick(state: &AppState, window: &mut VecDeque<Instant>) -> Result<usize>
         set.spawn(async move {
             if let Err(e) = process(&state, id).await {
                 tracing::error!("email {id}: {e:#}");
-                // Never leave a row stuck in "sending".
-                let _ = finish(&state, id, "failed", &format!("internal error: {e:#}")).await;
+                // Never leave a row stuck in "sending", and say so.
+                let detail = format!("internal error: {e:#}");
+                if finish(&state, id, "failed", &detail).await.is_ok() {
+                    events::emit_logged(&state, "email.failed", Some(id), json!({ "email_id": id, "detail": detail })).await;
+                }
             }
         });
     }
@@ -101,7 +104,7 @@ pub struct Outcome {
 }
 
 async fn process(state: &AppState, id: i64) -> Result<()> {
-    let Some(e) = emails::get(&state.pool, id).await? else { return Ok(()) };
+    let Some(mut e) = emails::get(&state.pool, id).await? else { return Ok(()) };
     let Some(payload_json) = e.payload.as_deref() else {
         return fail(state, &e, "message body is no longer stored").await;
     };
@@ -152,6 +155,8 @@ async fn process(state: &AppState, id: i64) -> Result<()> {
             m
         }
     };
+    // Events from this attempt carry it too.
+    e.message_id = Some(message_id.clone());
 
     let (payload, extra_headers) = personalise(state, &settings, &e, payload);
     let mut message = match emails::build_message(&e, &payload, &message_id, &extra_headers) {
@@ -314,10 +319,13 @@ async fn record(state: &AppState, e: &EmailRow, o: Outcome, mode: &str) -> Resul
         None => {
             sqlx::query("UPDATE emails SET attempts = ?2 WHERE id = ?1").bind(id).bind(attempts).execute(&state.pool).await?;
             let detail = format!("gave up after {attempts} attempts — {reason}");
-            finish(state, id, if any_accepted { "delivered" } else { "failed" }, &detail).await?;
+            // Some recipients got it earlier: the email was delivered, just
+            // not to everyone. The detail names who was given up on.
+            let (status, kind) = if any_accepted { ("delivered", "email.delivered") } else { ("failed", "email.failed") };
+            finish(state, id, status, &detail).await?;
             let mut data = base;
             data["detail"] = json!(detail);
-            events::emit_logged(state, "email.failed", Some(id), data).await;
+            events::emit_logged(state, kind, Some(id), data).await;
         }
     }
     Ok(())

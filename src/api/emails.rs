@@ -290,6 +290,13 @@ pub async fn retry(_: Auth, State(state): State<AppState>, Path(id): Path<i64>) 
         .await?
         .rows_affected();
     if n == 0 {
+        let exists: Option<i64> = sqlx::query_scalar("SELECT id FROM emails WHERE id = ?1")
+            .bind(id)
+            .fetch_optional(&state.pool)
+            .await?;
+        if exists.is_none() {
+            return Err(not_found("email"));
+        }
         return Err(ApiErr(
             StatusCode::CONFLICT,
             "only a deferred email can be retried — a failed one no longer has its body".into(),

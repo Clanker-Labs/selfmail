@@ -202,12 +202,7 @@ pub async fn add_contacts(
             skipped.push(json!({ "email": c.email, "error": e.to_string() }));
             continue;
         }
-        let tags = c.tags.as_ref().map(|t| {
-            let mut t: Vec<String> = t.iter().map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).collect();
-            t.sort();
-            t.dedup();
-            db::to_json(&t)
-        });
+        let tags = c.tags.as_deref().map(clean_tags);
         let existing: Option<i64> = sqlx::query_scalar("SELECT id FROM contacts WHERE audience_id = ?1 AND email = ?2")
             .bind(aid)
             .bind(&email)
@@ -282,6 +277,15 @@ pub struct ContactPatch {
     pub unsubscribed: Option<bool>,
 }
 
+/// Trimmed, non-empty, sorted and unique, as JSON: the same tags always
+/// store the same way, so filters and counts match.
+fn clean_tags(tags: &[String]) -> String {
+    let mut t: Vec<String> = tags.iter().map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).collect();
+    t.sort();
+    t.dedup();
+    db::to_json(&t)
+}
+
 pub async fn update_contact(
     _: Auth,
     State(state): State<AppState>,
@@ -298,7 +302,7 @@ pub async fn update_contact(
     .bind(cid)
     .bind(&p.first_name)
     .bind(&p.last_name)
-    .bind(p.tags.as_ref().map(db::to_json))
+    .bind(p.tags.as_deref().map(clean_tags))
     .bind(p.data.as_ref().map(db::to_json))
     .bind(p.unsubscribed)
     .bind(db::now())

@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # One-liner install:
-#   curl -fsSL https://raw.githubusercontent.com/guilyx/selfmail/master/install.sh | bash
+#   curl -fsSL https://raw.githubusercontent.com/Clanker-Labs/selfmail/master/install.sh | bash
 #
 # Clones (or updates) the repo, writes a .env if missing, mints a bootstrap API
 # key, and starts the service. Idempotent — safe to re-run.
 set -euo pipefail
 
-REPO="${SELFMAIL_REPO:-https://github.com/guilyx/selfmail.git}"
+REPO="${SELFMAIL_REPO:-https://github.com/Clanker-Labs/selfmail.git}"
 DIR="${SELFMAIL_DIR:-$HOME/apps/selfmail}"
 
 command -v docker >/dev/null || { echo "docker is required"; exit 1; }
@@ -43,6 +43,10 @@ SELFMAIL_PUBLIC_URL=
 EOF
   echo "    bootstrap API key: $key"
 fi
+
+# docker-compose.yml joins this shared network; compose refuses to start if
+# it doesn't exist yet.
+docker network inspect ecosystem >/dev/null 2>&1 || docker network create ecosystem >/dev/null
 
 echo "==> building and starting"
 docker compose up -d --build

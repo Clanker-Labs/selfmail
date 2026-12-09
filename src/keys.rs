@@ -126,10 +126,15 @@ pub async fn ensure_bootstrap(pool: &SqlitePool, key: &str) -> Result<bool> {
     if verify(pool, key).await?.is_some() {
         return Ok(false);
     }
-    let digest = hash(key);
-    sqlx::query("INSERT INTO api_keys (name, key_hash) VALUES ('bootstrap', ?1)")
-        .bind(&digest)
+    // Already there but revoked: leave it revoked. Revoking must stick.
+    let inserted = sqlx::query("INSERT OR IGNORE INTO api_keys (name, key_hash) VALUES ('bootstrap', ?1)")
+        .bind(hash(key))
         .execute(pool)
-        .await?;
-    Ok(true)
+        .await?
+        .rows_affected()
+        > 0;
+    if !inserted {
+        tracing::warn!("SELFMAIL_BOOTSTRAP_API_KEY was revoked and stays revoked; remove it from the environment");
+    }
+    Ok(inserted)
 }

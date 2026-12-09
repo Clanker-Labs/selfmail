@@ -134,12 +134,23 @@ pub async fn create(_: Auth, State(state): State<AppState>, Json(req): Json<Crea
         _ => e.into(),
     })?
     .last_insert_rowid();
-    let view = verify_inner(&state, id).await?;
+    // The domain exists now whatever DNS says. If the first check times
+    // out, return it unchecked rather than an error for something created.
+    let view = match verify_inner(&state, id).await {
+        Ok(v) => v,
+        Err(ApiErr(StatusCode::GATEWAY_TIMEOUT, _)) => stored_view(&state, id).await?,
+        Err(e) => return Err(e),
+    };
     Ok((StatusCode::CREATED, Json(view)))
 }
 
 pub async fn show(_: Auth, State(state): State<AppState>, Path(id): Path<i64>) -> ApiResult<Json<Value>> {
-    let d = load(&state, id).await?;
+    Ok(Json(stored_view(&state, id).await?))
+}
+
+/// The view from the last check's stored results, without looking up DNS.
+async fn stored_view(state: &AppState, id: i64) -> ApiResult<Value> {
+    let d = load(state, id).await?;
     let s = state.settings().await;
     let mut recs = dns::records(&d.keys(), &s);
     for r in recs.iter_mut() {
@@ -151,7 +162,7 @@ pub async fn show(_: Auth, State(state): State<AppState>, Path(id): Path<i64>) -
             _ => false,
         };
     }
-    Ok(Json(d.view(recs)))
+    Ok(d.view(recs))
 }
 
 async fn verify_inner(state: &AppState, id: i64) -> ApiResult<Value> {

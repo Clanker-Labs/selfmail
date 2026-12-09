@@ -276,15 +276,22 @@ pub async fn send(
     _: Auth,
     State(state): State<AppState>,
     Path(id): Path<i64>,
-    body: Option<Json<SendBody>>,
+    body: axum::body::Bytes,
 ) -> ApiResult<Json<Value>> {
+    // An empty body means "now". A body we can't read is an error, never
+    // "now": guessing wrong here would mail a whole audience early.
+    let body: SendBody = if body.iter().all(u8::is_ascii_whitespace) {
+        SendBody { scheduled_at: None }
+    } else {
+        serde_json::from_slice(&body).map_err(|e| bad(format!("invalid JSON body: {e}")))?
+    };
     let r = load(&state, id).await?;
     let status: String = r.get("status");
     if status != "draft" {
         return Err(ApiErr(StatusCode::CONFLICT, format!("this broadcast is already {status}")));
     }
     let audience_size = ready(&state, &r).await?;
-    let when = match body.and_then(|Json(b)| b.scheduled_at).filter(|s| !s.trim().is_empty()) {
+    let when = match body.scheduled_at.filter(|s| !s.trim().is_empty()) {
         Some(s) => Some(db::parse_when(&s).map_err(bad)?),
         None => None,
     };
