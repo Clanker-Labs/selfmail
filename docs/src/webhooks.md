@@ -264,6 +264,6 @@ curl -sS -X PATCH http://127.0.0.1:8110/v1/webhooks/1 \
 
 `PATCH` takes any of `url`, `events` and `enabled`, and returns `204`.
 
-- A paused endpoint gets no new events. Deliveries that were already waiting for a retry still go out; delete the endpoint if you want those dropped too.
+- A paused endpoint gets no new events. Deliveries that were already waiting for a retry are held and go out when you enable it again. Delete the endpoint if you want those dropped.
 - `DELETE /v1/webhooks/:id` removes the endpoint and its delivery log. `204`.
 - The secret can't be shown again or changed. To rotate it, add a second endpoint with the same URL, switch your app to the new secret (or accept both for a while), then delete the old one.

@@ -72,7 +72,7 @@ curl -X POST http://127.0.0.1:8110/v1/audiences/1/contacts \
 }
 ```
 
-Returns `201`. When you post a single contact, `id` is its id, and an invalid address returns `400` instead of being skipped.
+Returns `201`. When you post a single contact, `id` is its id, and an invalid address returns `400` instead of being skipped. `email` must be a bare address like `ada@example.org`, without a display name.
 
 An address that's already in the audience is updated, not duplicated:
 
@@ -149,7 +149,7 @@ grace@example.org,Grace,Hopper,,free
 - Every other column goes into `data`, so `plan` above becomes `{{plan}}` in a broadcast.
 - Without a header row naming an email column, the columns are read as email, first name, last name.
 
-For contacts that are already in the audience, an import replaces their `data` with the file's extra columns, or with nothing if the file has none.
+For contacts that are already in the audience, the file's extra columns replace their saved `data`. A file with no extra columns leaves `data` as it is.
 
 ### Export
 
@@ -159,7 +159,7 @@ curl http://127.0.0.1:8110/v1/audiences/1/export -H "X-API-Key: smk_..." -o news
 
 Every contact, unsubscribed ones included, with the columns `email,first_name,last_name,tags,unsubscribed,created_at`. Tags are joined with `;`. Custom `data` isn't exported.
 
-If you import an export, `unsubscribed` and `created_at` come in as plain variables. They don't change anyone's subscription.
+You can import an export as it is. `created_at` is ignored. In `unsubscribed`, `true` unsubscribes the contact and `false` is ignored, so an old export can't subscribe anyone again.
 
 ## Write a broadcast
 
@@ -229,7 +229,7 @@ curl -X POST http://127.0.0.1:8110/v1/broadcasts/3/test \
 
 Sends one copy to `to` with `[Test]` in front of the subject. Variables are filled in from the audience's first contact, so you see real values. If the audience is empty, it uses Ada Lovelace and your test address. Returns the queued email's `{id, status}`.
 
-The unsubscribe link in a test works. Clicking it puts the test address on the suppression list, because it isn't a contact.
+The unsubscribe link in a test goes to a page that says it's a test. It doesn't unsubscribe or suppress anyone.
 
 ## Send or schedule
 
@@ -285,7 +285,8 @@ curl -X POST http://127.0.0.1:8110/v1/broadcasts/3/cancel -H "X-API-Key: smk_...
 ```
 
 - A **scheduled** broadcast goes back to `draft`, so you can edit it and send it again.
-- A **sending** or **sent** broadcast becomes `canceled`. Its emails that haven't gone out yet are canceled too. Emails already handed to a relay or delivered can't be called back.
+- A **sending** broadcast becomes `canceled`. Its emails that haven't gone out yet are canceled too. Emails already handed to a relay or delivered can't be called back.
+- A **sent** broadcast can still have emails waiting for a retry. Canceling cancels those and marks it `canceled`. If none are left, it stays `sent` and you get `409`.
 
 Anything else returns `409`. To delete a scheduled or sending broadcast, cancel it first.
 
@@ -354,7 +355,7 @@ Addresses get there three ways:
 | `reason` | How |
 | --- | --- |
 | `bounced` | A hard bounce in [direct mode](delivery.md#hard-bounces) |
-| `unsubscribed` | Someone unsubscribed from an email that wasn't sent to a contact, like a broadcast test |
+| `unsubscribed` | Someone used the unsubscribe link in an email that wasn't sent to a contact |
 | `manual` | You added it, or any reason you give when adding |
 
 ```bash

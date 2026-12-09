@@ -82,7 +82,7 @@ curl -sS http://127.0.0.1:8110/v1/emails \
 
 ## Variables without a stored template
 
-Variables are applied to every send, template or not:
+Send `variables` with your own `subject`, `html` or `text` and they're filled in the same way, with no stored template:
 
 ```json
 {
@@ -93,7 +93,7 @@ Variables are applied to every send, template or not:
 }
 ```
 
-The flip side: if your content contains `{{` for another reason, say a code sample in a newsletter, those parts are read as tags and come out blank. Write them as HTML entities (`&#123;&#123;`) in the HTML body.
+A send with no template and no `variables` goes out exactly as written, `{{` included. Once either is there, every `{{ }}` is read as a tag, so if your content also has one for another reason (a code sample in a newsletter, say), write it as HTML entities (`&#123;&#123;`) in the HTML body.
 
 ## Preview
 

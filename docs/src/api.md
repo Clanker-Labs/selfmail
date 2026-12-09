@@ -119,7 +119,7 @@ Queue one email. Returns as soon as it's stored; delivery happens in the backgro
 | `text`, `html` | string | At least one, unless a template provides them. Without `text`, one is made from `html` |
 | `template` | number or string | A stored template, by id or by name |
 | `template_id` | number | Same as `template` with an id |
-| `variables` | object | Values for `{{ }}` tags. Applied to `subject`, `html` and `text` with or without a template |
+| `variables` | object | Values for `{{ }}` tags in `subject`, `html` and `text`, with or without a template. With neither, `{{ }}` is sent as written |
 | `headers` | object | Extra headers. `From`, `To`, `Cc`, `Bcc`, `Reply-To`, `Subject`, `Date`, `Message-ID`, `MIME-Version`, `Content-Type`, `Content-Transfer-Encoding` and `DKIM-Signature` are refused |
 | `attachments` | array | `[{ "filename", "content" (base64), "content_type"? }]`. 40 MB in total. The type is guessed from the file name if omitted |
 | `tags` | array | `[{ "name", "value" }]`, stored with the email and shown in the platform |
@@ -491,6 +491,8 @@ Rename: `{ "name": "Weekly" }`. `204 No Content`.
 | `status` | `subscribed` or `unsubscribed` |
 | `before`, `limit` | Paging. `limit` defaults to 100, at most 1000 |
 
+This and the other `/contacts`, `/tags` and `/export` routes return `404` if the audience doesn't exist.
+
 ```json
 {
   "data": [
@@ -518,7 +520,7 @@ Add one contact, or up to 50,000 in an array for an import.
 { "email": "ada@example.org", "first_name": "Ada", "tags": ["beta"], "data": { "plan": "pro" } }
 ```
 
-Emails are lowercased. An address already in the audience is updated, not duplicated:
+`email` must be a plain address, without a display name; it's lowercased. An address already in the audience is updated, not duplicated:
 
 - fields you leave out keep their values;
 - `tags` and `data` replace what was there;
@@ -644,7 +646,7 @@ Send now, with an empty body, or later:
 
 ### POST /v1/broadcasts/:id/cancel
 
-A `scheduled` broadcast goes back to `draft`. A `sending` or `sent` one becomes `canceled`, and every one of its emails that's still waiting is canceled. Emails already handed over can't be recalled.
+A `scheduled` broadcast goes back to `draft`. A `sending` one becomes `canceled`, and every one of its emails that's still waiting is canceled. A `sent` one is canceled the same way if any of its emails are still waiting; if none are, it's `409` and it stays `sent`. Emails already handed over can't be recalled.
 
 ```json
 { "id": 5, "status": "canceled", "emails_canceled": 312 }
@@ -658,7 +660,7 @@ A `scheduled` broadcast goes back to `draft`. A `sending` or `sent` one becomes 
 { "to": "me@example.com" }
 ```
 
-Sends one copy now, subject prefixed with `[Test] `, personalised as the audience's first contact (or "Ada Lovelace" if it's empty). Returns the queued email's `{ "id", "status" }`.
+Sends one copy now, subject prefixed with `[Test] `, personalised as the audience's first contact (or "Ada Lovelace" if it's empty). Its unsubscribe link goes to a page that explains it's a test and changes nothing. Returns the queued email's `{ "id", "status" }`.
 
 ## Suppressions
 
@@ -680,7 +682,7 @@ Newest first, at most 1000. `?q=` matches part of the address.
 { "email": "someone@example.org", "reason": "asked us to stop" }
 ```
 
-`reason` defaults to `manual`. Adding an address that's already there updates its reason. `201 Created` with `{ "email": "someone@example.org" }`.
+`email` must be a plain address. `reason` defaults to `manual`. Adding an address that's already there updates its reason. `201 Created` with `{ "email": "someone@example.org" }`.
 
 ### DELETE /v1/suppressions/:email
 
@@ -733,7 +735,7 @@ The secret is never returned after creation.
 
 ### PATCH /v1/webhooks/:id
 
-Change any of `url`, `events`, `enabled`. `204 No Content`. A disabled webhook gets no new deliveries.
+Change any of `url`, `events`, `enabled`. `204 No Content`. A disabled webhook gets no new deliveries, and ones already pending wait until it's enabled again.
 
 ### DELETE /v1/webhooks/:id
 
@@ -859,7 +861,7 @@ Connect and log in to the relay without sending anything. With no body, it tests
 { "ok": true, "detail": "connected to smtp.example.net:587" }
 ```
 
-Always `200`; `ok` and `detail` tell you how it went.
+`200` whether or not the connection worked; `ok` and `detail` tell you how it went. `400` only for an `smtp_port` outside 1–65535.
 
 ## Stats
 
@@ -920,6 +922,10 @@ The unsubscribe page: "Stop sending email to *address*?" with one button.
 Unsubscribes. For a broadcast email, the contact is unsubscribed from that audience only. For any other email, the address goes on the suppression list with reason `unsubscribed`. Fires `contact.unsubscribed`.
 
 Mail clients that support one-click unsubscribe (RFC 8058) POST `List-Unsubscribe=One-Click` here and get a plain `200 unsubscribed`. The button on the page gets a confirmation page.
+
+### GET /u/test
+
+Where the unsubscribe link in a broadcast test email points. It shows a page saying so and changes nothing. `POST` does the same.
 
 ## Legacy routes
 

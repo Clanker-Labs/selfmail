@@ -106,7 +106,7 @@ A permanent refusal (`5xx`) is final straight away. From a relay that's `failed`
 
 Every attempt uses the same `Message-ID`, generated on the first one, so a retry is recognisably the same email.
 
-If selfmail stops while an email is `sending`, it's queued again at the next start. If the relay had already accepted it, that one email is sent twice. A duplicate is the better failure than a lost email.
+On `docker stop` or Ctrl-C, selfmail stops taking new emails and gives the ones in progress up to 25 seconds to finish. An email still `sending` after that, or after a crash, is queued again at the next start. If the relay had already accepted it, that one email is sent twice. A duplicate is the better failure than a lost email.
 
 ## Scheduling
 
@@ -213,7 +213,7 @@ The text part is never changed. Open counts are a rough signal: some mail apps b
 Two things happen at send time without you asking:
 
 - If the `from` domain is one you added under [Domains](domains.md), the email is DKIM-signed with that domain's key.
-- Recipients on the suppression list are dropped and `email.suppressed` fires. If nobody is left, the email ends as `suppressed`. The list is checked when the email goes, not when it's queued, so an address suppressed after a send was scheduled is still skipped. See [Suppressions](broadcasts.md#suppressions).
+- Recipients on the suppression list are dropped and `email.suppressed` fires. If nobody is left, the email ends as `suppressed`. The list is checked when the email goes, not when it's queued, so an address suppressed after a send was scheduled is still skipped. See [Suppression list](broadcasts.md#suppression-list).
 
 ## Cancel and retry
 
