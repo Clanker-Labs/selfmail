@@ -46,11 +46,10 @@ A few seconds later `status` is `sent` (your relay accepted it) or `delivered` (
 
 ```json
 {
-  "attempts": 0,
-  "detail": "250 2.0.0 OK: queued as 4XbL2k",
+  "detail": "relay smtp.example.net: 250 2.0.0 OK: queued as 4XbL2k",
   "events": [
     {"created_at": "2026-12-09 10:15:01", "data": {"email_id": 1, "from": "Acme <hello@example.com>", "scheduled_at": null, "subject": "Welcome to Acme", "to": ["ada@example.org"]}, "type": "email.queued"},
-    {"created_at": "2026-12-09 10:15:02", "data": {"detail": "250 2.0.0 OK: queued as 4XbL2k", "email_id": 1, "from": "Acme <hello@example.com>", "message_id": "<1.8c1d4f2a9b3e7a60@mail.example.com>", "subject": "Welcome to Acme", "to": ["ada@example.org"]}, "type": "email.sent"}
+    {"created_at": "2026-12-09 10:15:02", "data": {"detail": "relay smtp.example.net: 250 2.0.0 OK: queued as 4XbL2k", "email_id": 1, "from": "Acme <hello@example.com>", "message_id": "<1.8c1d4f2a9b3e7a60@mail.example.com>", "subject": "Welcome to Acme", "to": ["ada@example.org"]}, "type": "email.sent"}
   ],
   "id": 1,
   "status": "sent",
@@ -115,7 +114,7 @@ The `Idempotency-Key` header makes a retried request safe: if your code sends th
 When a request is wrong, the response is `400` with a sentence saying what to fix:
 
 ```json
-{"error":"invalid address \"ada@\": Missing domain or user"}
+{"error":"`subject` is required"}
 ```
 
 `401` means the key is missing, revoked or wrong.
