@@ -27,7 +27,7 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Install pandoc
         run: sudo apt-get update -q && sudo apt-get install -y -q pandoc
       - name: Build
