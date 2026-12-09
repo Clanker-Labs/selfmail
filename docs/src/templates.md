@@ -2,7 +2,7 @@
 
 A template is a subject, an HTML body and a text body stored on the server, with `{{ }}` tags for the parts that change. Your app sends the template's name and the values; the wording lives in selfmail, where you can edit it in the platform without a deploy.
 
-The engine is about 80 lines in [`src/templates.rs`](https://github.com/Clanker-Labs/selfmail/blob/master/src/templates.rs). The endpoints are in [`src/api/templates.rs`](https://github.com/Clanker-Labs/selfmail/blob/master/src/api/templates.rs).
+The engine is under 100 lines in [`src/templates.rs`](https://github.com/Clanker-Labs/selfmail/blob/master/src/templates.rs). The endpoints are in [`src/api/templates.rs`](https://github.com/Clanker-Labs/selfmail/blob/master/src/api/templates.rs).
 
 ## Syntax
 
@@ -140,4 +140,4 @@ A template looks like this:
 
 ## In broadcasts
 
-[Broadcasts](broadcasts.md) use the same engine, filled in once per contact. The variables there are the contact's `email`, `first_name` and `last_name`, everything in the contact's `data`, and `unsubscribe_url`. A broadcast can start from a stored template too.
+[Broadcasts](broadcasts.md) use the same engine, filled in once per contact. The variables there are the contact's `email`, `first_name` and `last_name`, everything in the contact's `data`, and `unsubscribe_url`. Creating a broadcast with `template_id` copies that template's subject and bodies into it; later edits to the template don't change the broadcast.
